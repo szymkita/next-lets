@@ -1,0 +1,82 @@
+---
+// Kartka „Zamówienie diagnozy” — formularz strony /bezplatna-diagnoza (w hero i na końcu).
+// Style i skrypt są na stronie (src/pages/bezplatna-diagnoza.astro). Pola i ich nazwy
+// (telefon, email, wiadomosc, zgoda, kontrola) są takie same jak w innych formularzach,
+// bo po nich public/staty.js liczy stany pól, a /api/kontakt przyjmuje zgłoszenie.
+import { HI, SYGNET } from '../usluga/ikony';
+interface Props { miejsce: string; zrodlo: string; tematy: { t: string; i: string }[]; pory: string[] }
+const { miejsce, zrodlo, tematy: TEMATY, pory: PORY } = Astro.props;
+const ZRODLO = zrodlo;
+---
+<div class="dg-k" data-dg-karta>
+<div class="dg-k-gl"><span><svg viewBox="0 0 40 41" aria-hidden="true" set:html={SYGNET}></svg>Let’s Automate</span><span data-dg-krok-t>zamówienie · krok 1 z 2</span></div>
+<form class="dg-f" data-dg-form data-krok="1" data-zrodlo={`${ZRODLO} · /bezplatna-diagnoza · ${miejsce}`} novalidate>
+<fieldset class="dg-krok1">
+<legend class="dg-t">Od czego zaczynamy diagnozę?</legend>
+<p class="dg-p">Wybierzcie jedno. Resztę Piotr dopyta w rozmowie.</p>
+<div class="dg-tematy">
+{TEMATY.map((x) => (<button type="button" class="dg-tm" data-temat={x.t}><svg class="hi" viewBox="0 0 16 16" aria-hidden="true" set:html={HI[x.i]}></svg><span>{x.t}</span></button>))}
+<button type="button" class="dg-tm nie" data-temat="Nie wiem, od czego zacząć"><span>Nie wiem, od czego zacząć<small>Od tego jest diagnoza</small></span><i aria-hidden="true"><svg class="hi" viewBox="0 0 16 16" set:html={HI['arrow-right']}></svg></i></button>
+</div>
+</fieldset>
+<input type="hidden" name="temat" value="">
+
+<div class="dg-krok2">
+<div class="dg-wyb"><span>Temat: <b data-dg-temat-t></b></span><button type="button" data-dg-zmien>zmień</button></div>
+<div class="kt-pole dg-pole">
+<label class="kt-lab" for={`dg-tel-${miejsce}`}>Na jaki numer ma zadzwonić Piotr?</label>
+<div class="kt-ramka dg-tel"><span class="dg-48" aria-hidden="true">+48</span><i aria-hidden="true"></i><input class="kt-inp" id={`dg-tel-${miejsce}`} name="telefon" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="571 000 000" aria-describedby={`dg-err-tel-${miejsce} dg-pod-tel-${miejsce}`}><span class="dg-ok" aria-hidden="true"><svg class="hi" viewBox="0 0 16 16" set:html={HI['check']}></svg></span></div>
+<p class="dg-pod" id={`dg-pod-tel-${miejsce}`}>Tylko po to, żeby umówić rozmowę. Numer zagraniczny wpiszcie z +.</p>
+<div class="kt-err" id={`dg-err-tel-${miejsce}`} aria-live="polite"></div>
+</div>
+<fieldset class="dg-pora">
+<legend>Kiedy najlepiej dzwonić?</legend>
+<div>{PORY.map((p) => (<label class="dg-ch"><input type="radio" name="pora" value={p} checked={p === 'Obojętnie'}><span>{p}</span></label>))}</div>
+</fieldset>
+<div class="kt-pole dg-pole">
+<label class="kt-lab" for={`dg-mail-${miejsce}`}>E-mail <span class="opt">nieobowiązkowo, wyślemy na niego diagnozę</span></label>
+<div class="kt-ramka"><svg class="hi" viewBox="0 0 16 16" aria-hidden="true" set:html={HI['envelope']}></svg><input class="kt-inp" id={`dg-mail-${miejsce}`} name="email" type="email" inputmode="email" autocomplete="email" placeholder="jan@firma.pl" aria-describedby={`dg-err-mail-${miejsce}`}></div>
+<div class="kt-err" id={`dg-err-mail-${miejsce}`} aria-live="polite"></div>
+</div>
+<details class="dg-opis">
+<summary><svg class="hi" viewBox="0 0 16 16" aria-hidden="true" set:html={HI['plus']}></svg><span>Dopiszcie zdanie o sprawie <em>nieobowiązkowo</em></span></summary>
+<div class="kt-pole"><div class="kt-ramka kt-ta"><textarea class="kt-inp" name="wiadomosc" rows="3" aria-label="Kilka słów o sprawie" placeholder="Np. zapytania ofertowe przychodzą mailem, a potem przepisujemy je do Excela i do ERP…"></textarea></div></div>
+</details>
+<div class="kt-pole dg-zg">
+<label class="kt-zgoda" data-dg-zgoda-row>
+<input type="checkbox" name="zgoda" data-dg-zgoda aria-describedby={`dg-err-zg-${miejsce}`}>
+<span class="kt-cb"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span>
+<span>Wyrażam zgodę na kontakt i przetwarzanie moich danych w celu obsługi zapytania. <a href="/polityka-prywatnosci">Polityka prywatności</a>.</span>
+</label>
+<div class="kt-err" id={`dg-err-zg-${miejsce}`} aria-live="polite"></div>
+</div>
+<div class="kt-hp" aria-hidden="true"><label for={`dg-kk-${miejsce}`}>Nie wypełniaj tego pola</label><input id={`dg-kk-${miejsce}`} name="kontrola" type="text" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other"></div>
+<button type="submit" class="kt-btn" data-dg-submit>
+<span class="kt-btn-t" data-dg-label>Zamawiam diagnozę</span>
+<span class="kt-btn-k" aria-hidden="true">
+<svg class="s1" viewBox="0 0 16 16" set:html={HI['arrow-right']}></svg>
+<svg class="s2" viewBox="0 0 16 16" set:html={HI['arrow-right']}></svg>
+<svg class="kr" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="30 100"/></svg>
+<svg class="pt" viewBox="0 0 16 16" set:html={HI['check']}></svg>
+</span>
+</button>
+<p class="kt-po">Bezpłatnie i bez zobowiązań. Piotr dzwoni w 1 dzień roboczy.</p>
+<div class="kt-awaria" data-dg-awaria hidden>
+<strong data-dg-awaria-t>Zgłoszenie nie doszło.</strong>
+<span data-dg-awaria-d>Wpisane dane zostały w formularzu — spróbujcie jeszcze raz za chwilę.</span>
+Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-dg-mailto>hello@letsautomate.pl</a> albo zadzwonić: <a href="tel:+48571399932">+48 571 399 932</a>.
+</div>
+</div>
+</form>
+
+<div class="kt-ok" data-dg-ok role="status" tabindex="-1" hidden>
+<span class="kt-ok-ik"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#0a7a52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" pathLength="1"/></svg></span>
+<h3>Diagnoza zamówiona</h3>
+<p>Piotr zadzwoni na <b data-dg-echo>podany numer</b><span data-dg-echo-pora></span> w ciągu jednego dnia roboczego. Jeśli w numerze jest literówka, napiszcie na <a href="mailto:hello@letsautomate.pl" style="font-weight:700;color:#0a7a52">hello@letsautomate.pl</a>.</p>
+<ol class="dg-ok-kroki">
+<li><span>Piotr dzwoni i umawia <b>rozmowę diagnostyczną</b> w terminie, który Wam pasuje.</span></li>
+<li><span>Rozmowa online, <b>około godziny</b>.</span></li>
+<li><span>Do 5 dni roboczych po rozmowie dostajecie <b>diagnozę na piśmie</b>.</span></li>
+</ol>
+</div>
+</div>

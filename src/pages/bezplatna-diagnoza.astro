@@ -1,0 +1,668 @@
+---
+// BEZPŁATNA DIAGNOZA — /bezplatna-diagnoza (od 29.11.2026, noindex, poza menu i sitemapą)
+// Nowa wersja strony zgłoszeniowej do testu obok /darmowa-konsultacja (ta zostaje bez zmian).
+// Analiza, dlaczego na starej stronie nikt nie wysyła formularza, i opis testu:
+// ~/filmy/lets-diagnoza (ANALIZA.md, README.md).
+//
+// Pomysł: reklama i menu obiecują „bezpłatną diagnozę”, więc strona od pierwszego ekranu
+// mówi o diagnozie i pokazuje ją jako rzecz do dostania: dokument na piśmie. Formularz to
+// pierwsza kartka tego dokumentu, „Zamówienie diagnozy” w dwóch krokach:
+//   1. jedno dotknięcie: temat z kafelków albo „Nie wiem, od czego zacząć”,
+//   2. numer (+48 w polu), pora telefonu, e-mail i opis nieobowiązkowe, zgoda.
+// Ten sam formularz stoi w hero i na końcu strony.
+//
+// Zgłoszenia: ten sam /api/kontakt co na /darmowa-konsultacja (Blob, webhook do Make; Meta
+// Lead dokłada Zgody.astro). Źródło „Bezpłatna diagnoza · /bezplatna-diagnoza · hero|koniec”.
+// Temat i pora telefonu idą w treści wiadomości, bez zmian w API. Statystyki formularzy
+// (formularz_start, pole, pole_stan, formularz_wyslij, formularz_odrzucony, formularz_odpowiedz,
+// formularz_porzucony) zbiera public/staty.js sam z <form data-zrodlo>.
+// Podgląd ekranu po wysłaniu bez wysyłki: /bezplatna-diagnoza?sukces=1
+//
+// DO POTWIERDZENIA PRZEZ SZYMONA PRZED PUSZCZENIEM RUCHU
+//   1. Czas rozmowy „ok. godziny” i dokument „do 5 dni roboczych po rozmowie”.
+//   2. Piotr Wojciuk prowadzi diagnozę i przygotowuje dokument; na rozmowie jest osoba
+//      techniczna (bez imienia).
+//   3. Przykładowa diagnoza: hurtownia instalacyjna, godziny i 24 000 zł są wymyślone
+//      (podpisane na stronie jako przykład).
+import LaBase from '../layouts/LaBase.astro';
+import GcFaq from '../components/GcFaq.astro';
+import Styl from '../components/usluga/Styl.astro';
+import Anim from '../components/usluga/Anim.astro';
+import Loga from '../components/usluga/Loga.astro';
+import Cytat from '../components/usluga/Cytat.astro';
+import { HI, SYGNET } from '../components/usluga/ikony';
+import Zamowienie from '../components/diagnoza/Zamowienie.astro';
+
+const title = "Bezpłatna diagnoza AI — Let's automate";
+const description = 'Godzina rozmowy z Piotrem, a po niej diagnoza na piśmie: trzy miejsca w firmie, gdzie AI i automatyzacja dadzą najwięcej, plan i stała cena pierwszego kroku. Bezpłatnie i bez zobowiązań.';
+const ZRODLO = 'Bezpłatna diagnoza';
+const dwa = (n: number) => String(n).padStart(2, '0');
+
+const TEMATY = [
+  { t: 'Oferty i sprzedaż', i: 'document-text' },
+  { t: 'Maile i obsługa klienta', i: 'inbox' },
+  { t: 'Zamówienia i magazyn', i: 'cube' },
+  { t: 'Faktury i dokumenty', i: 'document-duplicate' },
+  { t: 'Raporty i dane', i: 'table-cells' },
+  { t: 'AI dla całego zespołu', i: 'users' },
+];
+const PORY = ['8–11', '11–14', '14–17', 'Obojętnie'];
+
+// Przebieg: od zgłoszenia do dokumentu, z czasem każdego kroku.
+const KROKI = [
+  { t: 'Wybieracie temat', kiedy: 'dziś · minuta', d: 'Jedno dotknięcie i numer telefonu. Opis nie jest potrzebny.' },
+  { t: 'Dzwoni Piotr', kiedy: 'w 1 dzień roboczy · kilka minut', d: 'O porze, którą wybraliście. Umawia rozmowę i pyta, kto z Was powinien w niej być. Kiedy nie umiemy pomóc, mówi to od razu.', os: true },
+  { t: 'Rozmowa diagnostyczna', kiedy: 'online · ok. godziny', d: 'Przechodzimy przez to, jak pracujecie: gdzie ucieka czas, w jakich programach i dokumentach. Bez prezentacji o nas i bez dostępu do Waszych systemów.' },
+  { t: 'Diagnoza na piśmie', kiedy: 'do 5 dni roboczych', d: 'Dokument PDF: trzy miejsca z największym zyskiem, plan i stała cena pierwszego kroku.', mocny: true },
+];
+
+// Przykładowa diagnoza: firma i liczby wymyślone, podpisane na stronie.
+const MIEJSCA = [
+  { t: 'Zapytania ofertowe z maila', d: 'szkic oferty z cennika ERP, handlowiec tylko sprawdza', h: 62 },
+  { t: 'Pytania o status zamówienia', d: 'odpowiedź z danymi zamówienia w kilka minut', h: 34 },
+  { t: 'Faktury kosztowe z maili', d: 'faktury trafiają do systemu same, zespół bierze wyjątki', h: 27 },
+];
+
+const faq = [
+  {
+    q: 'Kto prowadzi diagnozę?',
+    a: 'Piotr Wojciuk. Dzwoni po zgłoszeniu, prowadzi rozmowę i przygotowuje dokument. Na rozmowę bierze osobę z zespołu, która takie systemy wdraża, więc cena pierwszego kroku jest policzona, a nie zgadywana.',
+  },
+  {
+    q: 'Ile to trwa?',
+    a: 'Telefon od Piotra: kilka minut, w jeden dzień roboczy od zgłoszenia. Rozmowa diagnostyczna online: około godziny, w terminie, który Wam pasuje. Dokument: do 5 dni roboczych po rozmowie.',
+  },
+  {
+    q: 'Nie wiemy, czego chcemy od AI. Czy to ma sens?',
+    a: 'Wtedy ma największy. Wybierzcie „Nie wiem, od czego zacząć”. Ustalenie, co da się usprawnić i w jakiej kolejności, to właśnie diagnoza.',
+  },
+  {
+    q: 'Jak się przygotować?',
+    a: 'Nie potrzeba dokumentacji ani gotowego planu. Wystarczy pomyśleć o jednej albo dwóch sprawach, które zabierają najwięcej ręcznej pracy, i mieć pod ręką listę programów, w których pracujecie.',
+  },
+  {
+    q: 'Mamy gotowy projekt. Możecie go od razu wycenić?',
+    a: 'Tak. Wtedy pomijamy rozpoznanie i rozmawiamy o zakresie i terminie. Dopiszcie zdanie o projekcie w formularzu, a Piotr przyjdzie na rozmowę z pytaniami do wyceny.',
+  },
+  {
+    q: 'Co z naszymi danymi?',
+    a: 'Pracujemy zgodnie z RODO, a NDA podpisujemy także przed samą rozmową, jeśli tego potrzebujecie. Do diagnozy nie potrzebujemy dostępu do żadnego z Waszych systemów.',
+  },
+];
+
+---
+<LaBase topbar={false} title={title} description={description} ctaHref="#diagnoza" ctaLabel="Bezpłatna diagnoza" nav={null} noindex={true}>
+<style is:global slot="head">
+  /* =====================================================================
+     HERO · ciemna plansza jak moduł Kontakt: po lewej obietnica i Piotr,
+     po prawej kartka „Zamówienie diagnozy” (formularz).
+     ===================================================================== */
+  .dg{padding:0 var(--ram);scroll-margin-top:84px}
+  .dg-in{--kp:clamp(36px,4.6vw,72px);position:relative;overflow:hidden;border-radius:clamp(20px,2.2vw,32px);color:#ffffff;
+    padding:var(--kp) var(--pin);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,500px);gap:clamp(40px,5vw,96px);align-items:center;
+    background:
+      radial-gradient(900px 560px at 18% 112%,rgba(0,205,119,0.22),rgba(0,205,119,0) 70%),
+      radial-gradient(700px 420px at 60% -10%,rgba(0,205,119,0.08),rgba(0,205,119,0) 70%),
+      var(--ink)}
+  .dg-in > *{position:relative;z-index:1;min-width:0}
+  .dg .hi{display:block;flex-shrink:0;fill:currentColor}
+  .dg-kick{display:flex;align-items:center;gap:12px;margin:0 0 clamp(16px,1.6vw,22px);font-size:15px;font-weight:650;color:var(--ziel)}
+  .dg-kick::before{content:"";width:22px;height:2px;background:var(--ziel)}
+  .dg-h1{margin:0;font-size:clamp(36px,4.3vw,62px);line-height:0.98;letter-spacing:-0.048em;font-weight:700;color:#ffffff;text-wrap:balance}
+  .dg-h1 span{display:block;color:var(--ziel)}
+  .dg-sub{margin:clamp(18px,1.8vw,26px) 0 0;max-width:520px;font-size:clamp(16px,1.3vw,18.5px);line-height:1.55;color:rgba(255,255,255,0.74);text-wrap:pretty}
+  .dg-sub b{color:#ffffff;font-weight:650}
+  /* Piotr i trzy liczby w jednym pasku */
+  .dg-kto{display:flex;align-items:center;gap:14px;margin-top:clamp(22px,2.4vw,34px)}
+  .dg-kto img{flex-shrink:0;width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 18%;box-shadow:0 0 0 2px var(--ziel)}
+  .dg-kto p{margin:0;font-size:14.5px;line-height:1.4;color:rgba(255,255,255,0.7)}
+  .dg-kto b{display:block;font-size:16px;font-weight:700;color:#ffffff}
+  .dg-fakty{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:clamp(20px,2.6vw,40px);margin:clamp(24px,2.6vw,36px) 0 0;padding:clamp(18px,1.8vw,22px) 0 0;border-top:1px solid rgba(255,255,255,0.14)}
+  .dg-fakty div{min-width:0}
+  .dg-fakty dt{font-size:clamp(22px,2vw,28px);font-weight:700;letter-spacing:-0.03em;line-height:1;color:#ffffff;white-space:nowrap}
+  .dg-fakty dd{margin:6px 0 0;font-size:13.5px;line-height:1.35;color:rgba(255,255,255,0.62)}
+  .dg-zob{display:inline-flex;align-items:center;gap:8px;margin-top:clamp(20px,2vw,28px);font-size:15px;font-weight:650;color:#ffffff;border-bottom:1px solid rgba(255,255,255,0.3);padding:6px 0}
+  .dg-zob:hover{border-color:var(--ziel)}
+  .dg-zob .hi{width:14px;height:14px;transform:rotate(90deg);color:var(--ziel)}
+
+  /* =====================================================================
+     KARTKA „ZAMÓWIENIE DIAGNOZY” · papier na ciemnym tle, ten sam papier
+     co dokument diagnozy niżej. Pola w jasnym stylu modułu Kontakt.
+     ===================================================================== */
+  .dg-k{position:relative;padding:clamp(20px,2vw,26px) clamp(18px,2vw,28px) clamp(22px,2.2vw,28px);border-radius:6px;background:#fffefb;color:var(--t1);
+    box-shadow:0 1px 0 rgba(0,0,0,.05),0 2px 8px -2px rgba(0,0,0,.35),0 50px 90px -40px rgba(0,0,0,.85)}
+  .dg-k-gl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(15,26,20,.12);font-size:12.5px;color:#7a827c}
+  .dg-k-gl span:first-child{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:#141a16}
+  .dg-k-gl svg{width:14px;height:14px;fill:var(--ziel)}
+  .dg-k-gl [data-dg-krok-t]{font-family:var(--mono);font-size:11.5px}
+  .dg-f fieldset{margin:0;padding:0;border:0;min-width:0}
+  .dg-t{display:block;margin:16px 0 0;padding:0;font-size:clamp(21px,1.8vw,25px);font-weight:750;letter-spacing:-0.03em;line-height:1.12;color:var(--t1)}
+  .dg-p{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--t2)}
+  .dg-tematy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+  .dg-tm{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 12px;border:0;border-radius:12px;background:#ffffff;font:inherit;font-size:14.5px;font-weight:650;line-height:1.2;letter-spacing:-0.01em;color:var(--t1);text-align:left;cursor:pointer;
+    box-shadow:inset 0 0 0 1px rgba(15,26,20,0.15),0 1px 2px rgba(15,26,20,0.05);transition:box-shadow .15s,background .15s,transform .15s}
+  .dg-tm .hi{width:18px;height:18px;color:var(--ziel-c)}
+  .dg-tm:hover{box-shadow:inset 0 0 0 1.5px var(--ziel-c),0 6px 16px -10px rgba(10,122,82,.6)}
+  .dg-tm:active{transform:scale(.98)}
+  .dg-tm:focus-visible{outline:2px solid var(--ziel-c);outline-offset:2px}
+  .dg-tm.nie{grid-column:1 / -1;justify-content:space-between;padding:12px 12px 12px 16px;background:var(--ink);color:#ffffff;box-shadow:none}
+  .dg-tm.nie small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,0.62)}
+  .dg-tm.nie i{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:var(--ziel);color:var(--ink)}
+  .dg-tm.nie i .hi{width:15px;height:15px;color:var(--ink)}
+  .dg-tm.nie:hover{background:#163126;box-shadow:none}
+  /* krok 2 */
+  .dg-krok2{display:none}
+  .dg-f[data-krok="2"] .dg-krok1{display:none}
+  .dg-f[data-krok="2"] .dg-krok2{display:block;animation:dg-wej .35s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes dg-wej{from{opacity:0;transform:translateY(8px)}}
+  .dg-wyb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:10px 12px 10px 14px;border-radius:12px;background:rgba(0,205,119,0.1);font-size:14px;color:var(--t2)}
+  .dg-wyb span{min-width:0}
+  .dg-wyb b{color:var(--t1);font-weight:700}
+  .dg-wyb button{flex-shrink:0;padding:6px 4px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:650;color:var(--ziel-c);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+  .dg-pole{margin-top:16px}
+  .dg-k .kt-lab{font-size:14px}
+  .dg-tel .dg-48{flex-shrink:0;padding:0 2px 0 15px;font-size:16px;font-weight:650;color:var(--t1)}
+  .dg-tel > i{flex-shrink:0;width:1px;height:22px;margin-left:12px;background:rgba(15,26,20,0.14)}
+  .dg-tel .kt-inp{padding-left:12px;font-size:16px;letter-spacing:0.01em}
+  .dg-ok{flex-shrink:0;display:grid;place-items:center;width:22px;height:22px;margin-right:13px;border-radius:50%;background:var(--ziel-c);color:#ffffff;opacity:0;transform:scale(.5);transition:opacity .2s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+  .dg-ok .hi{width:13px;height:13px}
+  .kt-pole.ok .dg-ok{opacity:1;transform:none}
+  .dg-k .kt-inp{font-size:16px}
+  .dg-pod{margin:7px 0 0;font-size:13px;line-height:1.45;color:var(--t3)}
+  .kt-pole.err .dg-pod{display:none}
+  .dg-k .kt-err{font-size:13px}
+  /* pora telefonu: cztery pigułki */
+  .dg-pora{margin:20px 0 0;padding:0;border:0}
+  .dg-pora legend{padding:0;margin:0 0 8px;font-size:14px;font-weight:650;color:var(--t1)}
+  .dg-pora div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .dg-ch{position:relative;cursor:pointer}
+  .dg-ch input{position:absolute;opacity:0;width:1px;height:1px}
+  .dg-ch span{display:flex;align-items:center;justify-content:center;height:42px;padding:0 4px;border-radius:10px;background:#ffffff;font-size:14px;font-weight:650;color:var(--t2);white-space:nowrap;
+    box-shadow:inset 0 0 0 1px rgba(15,26,20,0.15);transition:background .15s,color .15s,box-shadow .15s}
+  .dg-ch:hover span{box-shadow:inset 0 0 0 1px rgba(15,26,20,0.32)}
+  .dg-ch input:checked + span{background:var(--ink);color:#ffffff;box-shadow:none}
+  .dg-ch input:focus-visible + span{outline:2px solid var(--ziel-c);outline-offset:2px}
+  /* opis nieobowiązkowy, zwinięty */
+  .dg-opis{margin-top:14px}
+  .dg-opis summary{display:inline-flex;align-items:center;gap:7px;padding:4px 0;font-size:14px;font-weight:650;color:var(--ziel-c);cursor:pointer;list-style:none}
+  .dg-opis summary::-webkit-details-marker{display:none}
+  .dg-opis summary .hi{width:14px;height:14px;transition:transform .2s}
+  .dg-opis[open] summary .hi{transform:rotate(45deg)}
+  .dg-opis summary em{margin-left:4px;font-style:normal;font-size:13px;font-weight:500;color:var(--t3)}
+  .dg-opis .kt-ramka{margin-top:8px}
+  .dg-opis textarea.kt-inp{min-height:84px}
+  .dg-k .kt-zgoda{margin-top:16px}
+  .dg-zg .kt-err{margin-left:30px}
+  .dg-k .kt-btn{margin-top:18px}
+  .dg-k .kt-po{color:var(--t2)}
+  .dg-k .kt-ok h3{font-size:24px}
+  .dg-k .kt-ok > p{font-size:15px}
+  .dg-ok-kroki{margin:18px 0 0;padding:0;list-style:none;counter-reset:k}
+  .dg-ok-kroki li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:baseline;padding:10px 0;border-top:1px solid rgba(15,26,20,0.1);font-size:14.5px;line-height:1.5;color:var(--t2)}
+  .dg-ok-kroki li::before{counter-increment:k;content:"0" counter(k);font-family:var(--mono);font-size:12px;color:var(--ziel-c)}
+  .dg-ok-kroki b{color:var(--t1)}
+
+  @media (max-width:1000px){
+    .dg-in{grid-template-columns:1fr;gap:28px;padding:clamp(28px,6vw,44px) var(--pin) var(--pin)}
+    .dg-fakty{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .dg-fakty dt{white-space:normal}
+  }
+  @media (max-width:560px){
+    .dg-in{padding:26px 16px 16px;border-radius:22px}
+    .dg-kick{font-size:14px;margin-bottom:12px}
+    .dg-h1{font-size:clamp(31px,8.6vw,36px)}
+    .dg-sub{margin-top:14px;font-size:16px;line-height:1.5}
+    .dg-kto{margin-top:18px;gap:12px}
+    .dg-kto img{width:44px;height:44px}
+    .dg-kto p{font-size:13.5px}
+    .dg-kto b{font-size:15px}
+    .dg-fakty{margin-top:18px;padding-top:14px}
+    .dg-fakty dt{font-size:20px}
+    .dg-fakty dd{font-size:12.5px}
+    .dg-zob{display:none}
+    .dg-k{padding:16px 14px 18px}
+    .dg-t{margin-top:12px;font-size:20px}
+    .dg-p{font-size:13.5px}
+    .dg-tm{min-height:50px;padding:9px 10px;gap:8px;font-size:14px}
+    .dg-tm .hi{width:16px;height:16px}
+    .dg-pora div{gap:5px}
+    .dg-ch span{font-size:13.5px}
+  }
+
+  /* =====================================================================
+     PRZYKŁAD DIAGNOZY · dokument na papierze, obok co, kiedy, kto
+     ===================================================================== */
+  .v3 > .v3-sek{padding-top:clamp(64px,7.5vw,112px);padding-bottom:clamp(64px,7.5vw,112px)}
+  .v3-h2.sr{font-size:clamp(32px,3.6vw,54px)}
+  #przyklad{scroll-margin-top:72px}
+  .pr{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-areas:"gl dok" "li dok";grid-template-rows:auto 1fr;column-gap:clamp(40px,6vw,112px);align-items:start}
+  .pr-gl{grid-area:gl}
+  .pr-gl .v3-sub{margin-top:20px}
+  .pr .dok{grid-area:dok}
+  .pr .pr-li{grid-area:li}
+  .pr-li{margin:clamp(28px,3vw,40px) 0 0;padding:0;list-style:none}
+  .pr-li li{display:grid;grid-template-columns:116px minmax(0,1fr);gap:16px;padding:15px 0;border-top:1px solid var(--linia);font-size:15.5px;line-height:1.5;color:var(--t2)}
+  .pr-li li:last-child{border-bottom:1px solid var(--linia)}
+  .pr-li b{font-size:13px;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;color:var(--t1);padding-top:2px}
+  .pr-li strong{color:var(--t1);font-weight:650}
+  /* dokument */
+  .dok{margin:0;position:relative}
+  .dok-p{position:relative;padding:clamp(22px,2.4vw,34px) clamp(20px,2.6vw,38px) clamp(24px,2.4vw,32px);border-radius:3px;background:#fffefb;color:#141a16;transform:rotate(-0.8deg);
+    box-shadow:0 1px 0 rgba(0,0,0,.04),0 2px 6px -2px rgba(20,30,22,.18),0 40px 70px -40px rgba(20,30,22,.55)}
+  .dok-p::before{content:"";position:absolute;inset:10px -10px -10px 10px;z-index:-1;border-radius:3px;background:#f3f1ea;transform:rotate(2deg);box-shadow:0 20px 40px -30px rgba(20,30,22,.5)}
+  .dok-gl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(15,26,20,.14);font-size:12px;color:#7a827c}
+  .dok-gl span:first-child{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:#141a16}
+  .dok-gl svg{width:14px;height:14px;fill:var(--ziel)}
+  .dok-pr{position:absolute;top:clamp(54px,5vw,66px);right:clamp(16px,2vw,30px);padding:5px 10px;border:2px solid #b8432f;border-radius:6px;color:#b8432f;font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;transform:rotate(6deg);opacity:.85}
+  .dok-t{display:block;margin-top:18px;font-size:clamp(24px,2.3vw,30px);font-weight:800;letter-spacing:-.035em;line-height:1.05}
+  .dok-f{display:block;margin-top:5px;font-size:13.5px;line-height:1.45;color:#5f6a63}
+  .dok-r{margin-top:20px;padding-top:14px;border-top:1px solid rgba(15,26,20,.1)}
+  .dok-r h4{display:flex;align-items:baseline;gap:10px;margin:0;font-size:15px;font-weight:750;letter-spacing:-0.015em}
+  .dok-r h4 em{font-style:normal;font-family:var(--mono);font-size:12px;font-weight:500;color:var(--ziel-c)}
+  .dok-m{margin:10px 0 0;padding:0;list-style:none}
+  .dok-m li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:8px 0}
+  .dok-m li + li{border-top:1px dashed rgba(15,26,20,.12)}
+  .dok-m b{display:block;font-size:14px;font-weight:700}
+  .dok-m span{display:block;font-size:12.5px;line-height:1.4;color:#5f6a63}
+  .dok-m .h{grid-row:1 / 3;grid-column:2;text-align:right;font-size:18px;font-weight:750;letter-spacing:-0.03em;white-space:nowrap}
+  .dok-m .h small{display:block;font-size:11px;font-weight:500;letter-spacing:0;color:#7a827c}
+  .dok-m .pas{grid-column:1;height:5px;margin-top:5px;border-radius:3px;background:rgba(15,26,20,.07);overflow:hidden}
+  .dok-m .pas i{display:block;height:100%;border-radius:3px;background:var(--ziel);transform-origin:0 50%}
+  .dok.gra .dok-m .pas i{transform:scaleX(0)}
+  .dok.gra.on .dok-m .pas i{transform:scaleX(1);transition:transform .9s cubic-bezier(.4,0,.2,1) calc(.25s + var(--i) * .15s)}
+  .dok-krok{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:10px;padding:12px 14px;border-radius:8px;background:rgba(0,205,119,.1)}
+  .dok-krok b{display:block;font-size:14px;font-weight:700}
+  .dok-krok span{display:block;margin-top:2px;font-size:12.5px;color:#5f6a63}
+  .dok-krok mark{padding:0 3px;font-size:24px;font-weight:800;letter-spacing:-.04em;line-height:1;color:#141a16;white-space:nowrap;background:linear-gradient(transparent 58%, rgba(0,205,119,0.5) 58%) no-repeat 0 0 / 100% 100%}
+  .dok-krok mark small{font-size:12px;font-weight:500;letter-spacing:0;color:#5f6a63}
+  .dok.gra .dok-krok mark{background-size:0% 100%}
+  .dok.gra.on .dok-krok mark{background-size:100% 100%;transition:background-size .8s cubic-bezier(.4,0,.2,1) 1s}
+  .dok-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .dok-2 p{margin:8px 0 0;font-size:13px;line-height:1.45;color:#3f4a43}
+  .dok-sto{margin-top:18px;padding-top:12px;border-top:1.5px solid #141a16;font-size:12.5px;line-height:1.45;color:#5f6a63}
+  .dok figcaption{margin-top:22px;font-size:14px;line-height:1.5;color:var(--t3);text-align:center}
+  @media (max-width:980px){ .pr{grid-template-columns:1fr;grid-template-areas:"gl" "dok" "li"} .dok{max-width:560px;margin:36px auto 8px;width:100%} }
+  @media (max-width:560px){
+    .pr-li li{grid-template-columns:1fr;gap:2px;padding:12px 0}
+    .dok-p{transform:rotate(-0.5deg);padding:20px 16px 22px}
+    .dok-p::before{inset:8px -5px -8px 6px}
+    .dok-pr{top:58px;right:12px;font-size:10.5px}
+    .dok-2{grid-template-columns:1fr;gap:16px}
+  }
+
+  /* =====================================================================
+     PRZEBIEG · cztery kroki na kropkowanej linii, z czasem
+     ===================================================================== */
+  .pb{--g:clamp(20px,2.6vw,40px);position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--g);margin:clamp(44px,5vw,64px) 0 0;padding:0;list-style:none}
+  .pb::before{content:"";position:absolute;left:20px;right:calc((100% - 3 * var(--g)) / 4 - 20px);top:19px;height:1px;background:repeating-linear-gradient(90deg,rgba(15,26,20,0.28) 0 5px,transparent 5px 11px)}
+  .pb-k{position:relative;display:flex;flex-direction:column}
+  .pb-n{position:relative;z-index:1;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ink);color:#ffffff;font-size:14px;font-weight:700;box-shadow:0 0 0 8px var(--papier)}
+  .pb-k.mocny .pb-n{background:var(--ziel);color:var(--ink)}
+  .pb-k h3{margin:22px 0 0;font-size:clamp(19px,1.7vw,23px);font-weight:700;letter-spacing:-0.025em;line-height:1.15}
+  .pb-czas{display:inline-flex;align-self:flex-start;align-items:center;gap:7px;margin-top:10px;font-size:13.5px;font-weight:650;color:var(--ziel-c)}
+  .pb-czas .hi{width:14px;height:14px;fill:currentColor}
+  .pb-os{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13.5px;line-height:1.3;color:var(--t2)}
+  .pb-os img{flex-shrink:0;width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:50% 14%}
+  .pb-os b{display:block;font-weight:650;color:var(--t1)}
+  .pb-k p{margin:10px 0 0;font-size:15px;line-height:1.6;color:var(--t2);text-wrap:pretty}
+  @media (max-width:1060px){ .pb{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:40px} .pb::before{display:none} }
+  @media (max-width:600px){
+    .pb{grid-template-columns:1fr;row-gap:0}
+    .pb-k{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:16px;padding-bottom:26px}
+    .pb-k::before{content:"";position:absolute;left:19.5px;top:44px;bottom:2px;width:1px;background:repeating-linear-gradient(180deg,rgba(15,26,20,0.28) 0 5px,transparent 5px 11px)}
+    .pb-k:last-child::before{display:none}
+    .pb-n{grid-row:1 / 6}
+    .pb-k h3{margin-top:8px}
+  }
+
+  /* =====================================================================
+     UCZCIWIE · dlaczego za darmo i co, jeśli nie
+     ===================================================================== */
+  .uc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,4vw,64px);margin-top:clamp(40px,4.4vw,60px)}
+  .uc h3{margin:0;padding-top:18px;border-top:2px solid var(--ziel);font-size:clamp(19px,1.6vw,22px);font-weight:700;letter-spacing:-0.022em;line-height:1.2}
+  .uc p{margin:10px 0 0;font-size:15.5px;line-height:1.6;color:var(--t2);text-wrap:pretty}
+  @media (max-width:900px){ .uc{grid-template-columns:1fr;gap:28px} }
+  #uczciwie .v3-cyt{margin-top:clamp(64px,7vw,104px) !important}
+
+  /* =====================================================================
+     KONIEC · ta sama kartka jeszcze raz, obok Piotr
+     ===================================================================== */
+  #zamow{padding:0 var(--ram) clamp(56px,7vw,96px);background:var(--papier);scroll-margin-top:84px}
+  .dg-in.kon{align-items:stretch}
+  .kon-l{display:flex;flex-direction:column}
+  .kon-l .v3-h2{color:#ffffff}
+  .kon-l .dg-sub{max-width:460px}
+  .kon-f{display:flex;align-items:flex-end;gap:18px;margin-top:auto;padding-top:clamp(28px,3vw,44px)}
+  .kon-f img{flex-shrink:0;width:clamp(110px,10vw,150px);height:auto;aspect-ratio:1002 / 1100;border-radius:16px;object-fit:cover;object-position:50% 12%;background:#d6dae3}
+  .kon-f p{margin:0;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,0.7)}
+  .kon-f b{display:block;font-size:17px;font-weight:700;color:#ffffff}
+  .kon-f a{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-weight:650;color:#ffffff}
+  .kon-f a .hi{width:15px;height:15px;color:var(--ziel)}
+  .kon-f a:hover{color:var(--ziel)}
+  @media (max-width:1000px){ .kon-f{order:3;margin-top:4px;padding-top:0} .kon-l{display:contents} .kon-l .v3-h2,.kon-l .dg-sub{order:0} .dg-in.kon > .dg-k{order:2} }
+  @media (max-width:560px){ .kon-f img{width:92px} .kon-l .v3-h2{font-size:31px} }
+  #faq{background:var(--papier) !important}
+</style>
+
+<div class="v3">
+<Styl />
+<Anim />
+
+<!-- ============ 1 · HERO Z ZAMÓWIENIEM ============ -->
+<section id="diagnoza" class="dg">
+<div class="dg-in v3-ziarno">
+<div class="dg-l">
+<p class="dg-kick">Bezpłatna diagnoza AI</p>
+<h1 class="dg-h1">Gdzie AI da Wam najwięcej? <span>Dostaniecie to na piśmie.</span></h1>
+<p class="dg-sub">Po godzinie rozmowy dostajecie dokument: <b>trzy miejsca w firmie, gdzie AI oszczędzi Wam najwięcej</b>, plan i stałą cenę pierwszego kroku. Bez zobowiązań.</p>
+<div class="dg-kto"><img src="/piotr-avatar.jpg" alt="" width="52" height="52" fetchpriority="high"><p><b>Piotr Wojciuk prowadzi diagnozę</b>New Business Lead w Let’s automate</p></div>
+<dl class="dg-fakty">
+<div><dt>ok. 60 min</dt><dd>rozmowy online</dd></div>
+<div><dt>5 dni</dt><dd>roboczych na dokument</dd></div>
+<div><dt>0 zł</dt><dd>diagnoza zostaje u Was</dd></div>
+</dl>
+<a class="dg-zob" href="#przyklad">Zobaczcie przykładową diagnozę<svg class="hi" viewBox="0 0 16 16" aria-hidden="true" set:html={HI['arrow-right']}></svg></a>
+</div>
+<Zamowienie miejsce="hero" zrodlo={ZRODLO} tematy={TEMATY} pory={PORY} />
+</div>
+</section>
+<Loga />
+
+<!-- ============ 2 · PRZYKŁAD DIAGNOZY ============ -->
+<section id="przyklad" class="v3-sek">
+<div class="pr">
+<div class="pr-gl">
+<h2 class="v3-h2 sr">Tak wygląda diagnoza</h2>
+<p class="v3-sub">Krótki dokument o Waszej firmie, nie prezentacja o nas. Mówi, od czego zacząć, ile to kosztuje i czego na razie nie robić.</p>
+</div>
+<ul class="pr-li">
+<li><b>Co</b><span><strong>Dokument PDF, kilka stron.</strong> Trzy miejsca z największym zyskiem, plan, stała cena pierwszego kroku i to, co zrobicie sami.</span></li>
+<li><b>Kiedy</b><span><strong>Do 5 dni roboczych</strong> po rozmowie diagnostycznej.</span></li>
+<li><b>Kto</b><span><strong>Piotr Wojciuk.</strong> Na rozmowę bierze osobę, która takie systemy wdraża, więc cena jest policzona.</span></li>
+<li><b>Ile trwa</b><span><strong>Około godziny rozmowy online.</strong> Wcześniej kilka minut telefonu, żeby ją umówić.</span></li>
+</ul>
+<figure class="dok" data-anim data-gra>
+<div class="dok-p" role="img" aria-label="Przykładowa diagnoza dla wymyślonej hurtowni instalacyjnej: trzy miejsca, gdzie AI da najwięcej (zapytania ofertowe z maila, 62 godziny miesięcznie; pytania o status zamówienia, 34 godziny; faktury kosztowe z maili, 27 godzin), pierwszy krok: szkic oferty z zapytania, 5 tygodni, 24 000 zł netto, kwota stała; czego nie robić teraz: chatbota na stronę; co zrobić samemu od jutra: gotowe odpowiedzi w Gmailu.">
+<div aria-hidden="true">
+<div class="dok-gl"><span><svg viewBox="0 0 40 41" set:html={SYGNET}></svg>Let’s Automate</span><span>diagnoza · strona 1 z 4</span></div>
+<span class="dok-pr">przykład</span>
+<b class="dok-t">Diagnoza AI</b>
+<span class="dok-f">dla: hurtownia instalacyjna, 38 osób<br>przygotował: Piotr Wojciuk</span>
+<div class="dok-r">
+<h4><em>01</em>Gdzie AI da Wam najwięcej</h4>
+<ol class="dok-m">
+{MIEJSCA.map((x, i) => (<li style={`--i:${i}`}><div><b>{x.t}</b><span>{x.d}</span></div><span class="h">{x.h} h<small>miesięcznie</small></span><div class="pas"><i style={`width:${Math.round(x.h / 62 * 100)}%`}></i></div></li>))}
+</ol>
+</div>
+<div class="dok-r">
+<h4><em>02</em>Pierwszy krok</h4>
+<div class="dok-krok"><div><b>Szkic oferty z zapytania</b><span>5 tygodni · kwota stała, znana przed startem</span></div><mark>24 000 zł <small>netto</small></mark></div>
+</div>
+<div class="dok-r dok-2">
+<div><h4><em>03</em>Na razie nie</h4><p>Chatbot na stronę: kilka pytań dziennie, nie zwróci się w rok.</p></div>
+<div><h4><em>04</em>Zróbcie sami od jutra</h4><p>Gotowe odpowiedzi w Gmailu na sześć najczęstszych pytań o dostawę.</p></div>
+</div>
+<p class="dok-sto">Diagnoza zostaje u Was. Możecie zrobić pierwszy krok z nami, sami albo z inną firmą.</p>
+</div>
+</div>
+<figcaption>Przykład z wymyśloną firmą i liczbami. Wasza diagnoza powstaje z rozmowy o Waszej firmie.</figcaption>
+</figure>
+</div>
+</section>
+
+<!-- ============ 3 · PRZEBIEG ============ -->
+<section id="przebieg" class="v3-sek v3-papier">
+<div class="v8-gl">
+<h2 class="v3-h2 sr">Od zgłoszenia do dokumentu</h2>
+<p class="v3-sub">Zgłoszenie trafia prosto do Piotra, bez kolejki i systemu ticketowego.</p>
+</div>
+<ol class="pb">
+{KROKI.map((k, i) => (
+  <li class={k.mocny ? 'pb-k mocny' : 'pb-k'}>
+    <span class="pb-n">{dwa(i + 1)}</span>
+    <h3>{k.t}</h3>
+    <span class="pb-czas"><svg class="hi" viewBox="0 0 16 16" aria-hidden="true" set:html={HI['clock']}></svg>{k.kiedy}</span>
+    {k.os && <span class="pb-os"><img src="/piotr-avatar.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"><span><b>Piotr Wojciuk</b>New Business Lead</span></span>}
+    <p>{k.d}</p>
+  </li>
+))}
+</ol>
+</section>
+
+<!-- ============ 4 · UCZCIWIE ============ -->
+<section id="uczciwie" class="v3-sek">
+<h2 class="v3-h2 sr" style="max-width:820px">Dlaczego za darmo i co, jeśli nie zaczniemy współpracy</h2>
+<div class="uc">
+<div><h3>Dlaczego za darmo?</h3><p>Bo tak wolimy zaczynać znajomość. Zamiast prezentacji o sobie pokazujemy, jak myślimy o Waszej firmie. Część firm po diagnozie zleca nam pierwszy krok.</p></div>
+<div><h3>A jeśli nie zaczniemy?</h3><p>Diagnoza zostaje u Was. Możecie zrobić pierwszy krok sami albo z inną firmą. Dokument mówi też, co zrobicie bez nikogo.</p></div>
+<div><h3>Czy będziecie namawiać na AI?</h3><p>Nie. Część spraw tanio załatwia zmiana w procesie albo narzędzie, które już macie. Wtedy piszemy to w diagnozie.</p></div>
+</div>
+<Cytat cytat="Bardzo dobrze zrozumieli nasze potrzeby i zaprojektowali scenariusz, który w pełni spełnił cele biznesowe. Otwartość i komunikacja to ich DNA." imie="Arkadiusz Andruch" rola="Prezes Zarządu, X2O" />
+</section>
+
+<!-- ============ 5 · FAQ ============ -->
+<GcFaq heading="Zanim zamówicie diagnozę" ctaLabel="Albo zadzwońcie: +48 571 399 932" ctaHref="tel:+48571399932" items={faq} />
+
+<!-- ============ 6 · ZAMÓWIENIE NA KOŃCU ============ -->
+<section id="zamow" class="dg">
+<div class="dg-in kon v3-ziarno">
+<div class="kon-l">
+<h2 class="v3-h2 sr">Wasza diagnoza zaczyna się od jednego tematu</h2>
+<p class="dg-sub">Wybierzcie go i zostawcie numer. Piotr zadzwoni w 1 dzień roboczy, o porze, którą wskażecie.</p>
+<div class="kon-f"><img src="/piotr-wojciuk.jpg" alt="Piotr Wojciuk" width="1002" height="1100" loading="lazy" decoding="async"><p><b>Piotr Wojciuk</b>Prowadzi diagnozę i przygotowuje dokument<br><a href="tel:+48571399932"><svg class="hi" viewBox="0 0 16 16" aria-hidden="true" set:html={HI['phone']}></svg>+48 571 399 932</a></p></div>
+</div>
+<Zamowienie miejsce="koniec" zrodlo={ZRODLO} tematy={TEMATY} pory={PORY} />
+</div>
+</section>
+</div>
+
+{/* SKĄD PRZYSZEDŁ KLIENT — jak na /darmowa-konsultacja: ?z= (przycisk, który
+     przyprowadził) i ścieżka z document.referrer trafiają do źródła zgłoszenia,
+     np. „Bezpłatna diagnoza · /bezplatna-diagnoza · hero · ze strony /”.
+     Skrypt inline na końcu treści zmienia data-zrodlo, zanim ruszą skrypty
+     formularzy (moduły). */}
+<script is:inline>
+  (function(){
+    var z = '', skad = '';
+    try { z = (new URLSearchParams(location.search).get('z') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40); } catch(e){}
+    try {
+      var r = document.referrer ? new URL(document.referrer) : null;
+      if(r && r.origin === location.origin && r.pathname !== location.pathname) skad = r.pathname;
+    } catch(e){}
+    if(!z && !skad) return;
+    var dopisek = (z ? ' · przycisk ' + z : '') + (skad ? ' · ze strony ' + skad : '');
+    document.querySelectorAll('[data-zrodlo]').forEach(function(f){ f.dataset.zrodlo += dopisek; });
+  })();
+</script>
+
+<script>
+  var redukcja = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- Kartka „Zamówienie diagnozy” (dwa egzemplarze: hero i koniec) ----
+  // Umowa z /api/kontakt jak w innych formularzach: telefon (tu obowiązkowy),
+  // e-mail (tu nieobowiązkowy), wiadomość, pułapka na boty, źródło. Temat i pora
+  // telefonu idą na początku wiadomości. Walidacja przy polu: zielony ptaszek przy
+  // poprawnym numerze w trakcie pisania, komunikat po wyjściu z pola albo przy
+  // wysłaniu. DO ZDARZEŃ POMIARU NIE WCHODZI TREŚĆ FORMULARZA ANI DANE KONTAKTOWE.
+  var ENDPOINT = '/api/kontakt', MAIL = 'hello@letsautomate.pl';
+  function pomiar(nazwa: string, zrodlo: string, powod?: string){
+    var dane: Record<string, string> = { event: nazwa, usluga: zrodlo, strona: location.pathname };
+    if(powod) dane.powod = powod;
+    try {
+      (window as any).dataLayer = (window as any).dataLayer || [];
+      (window as any).dataLayer.push(dane);
+      document.dispatchEvent(new CustomEvent('la:pomiar', { detail: dane }));
+    } catch(e){}
+  }
+  // Numer: domyślnie polski (+48 stoi w polu). Kto wpisze +.. albo 00.., podaje
+  // numer zagraniczny w całości; 48 na początku 11 cyfr to też polski.
+  function numer(v: string){
+    var s = (v || '').trim(), c = s.replace(/\D/g, '');
+    if(/^(\+|00)/.test(s)){ return { pelny: '+' + c.replace(/^00/, ''), ok: c.replace(/^00/, '').length >= 9 && c.length <= 15, pl: false, c: c }; }
+    if(c.length === 11 && c.indexOf('48') === 0) c = c.slice(2);
+    return { pelny: '+48 ' + c.replace(/(\d{3})(?=\d)/g, '$1 ').trim(), ok: c.length === 9, pl: true, c: c };
+  }
+  var MAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  document.querySelectorAll<HTMLFormElement>('[data-dg-form]').forEach(function(form){
+    var karta = form.closest('[data-dg-karta]') as HTMLElement;
+    var okBox = karta.querySelector('[data-dg-ok]') as HTMLElement;
+    var krokT = karta.querySelector('[data-dg-krok-t]') as HTMLElement;
+    var btn = form.querySelector('[data-dg-submit]') as HTMLButtonElement, etykieta = form.querySelector('[data-dg-label]') as HTMLElement;
+    var tel = form.elements.namedItem('telefon') as HTMLInputElement, mail = form.elements.namedItem('email') as HTMLInputElement;
+    var opisEl = form.elements.namedItem('wiadomosc') as HTMLTextAreaElement, temat = form.elements.namedItem('temat') as HTMLInputElement;
+    var zgoda = form.querySelector('[data-dg-zgoda]') as HTMLInputElement, wierszZgody = form.querySelector('[data-dg-zgoda-row]') as HTMLElement;
+    var awaria = form.querySelector('[data-dg-awaria]') as HTMLElement;
+    var wysylam = false, zaczety = false;
+    function zrodlo(){ return form.dataset.zrodlo || ''; }
+    function pole(el: Element){ return el.closest('.kt-pole') as HTMLElement; }
+    function blad(el: HTMLInputElement, msg: string){ var f = pole(el); f.classList.add('err'); f.classList.remove('ok'); el.setAttribute('aria-invalid', 'true'); (f.querySelector('.kt-err') as HTMLElement).textContent = msg; }
+    function czysc(el: HTMLInputElement){ var f = pole(el); f.classList.remove('err'); el.removeAttribute('aria-invalid'); (f.querySelector('.kt-err') as HTMLElement).textContent = ''; }
+    function start(){ if(!zaczety){ zaczety = true; pomiar('formularz_start', zrodlo()); } }
+
+    // Krok 1 → 2: jedno dotknięcie tematu
+    form.querySelectorAll<HTMLButtonElement>('.dg-tm').forEach(function(b){
+      b.addEventListener('click', function(){
+        temat.value = b.dataset.temat || '';
+        (form.querySelector('[data-dg-temat-t]') as HTMLElement).textContent = temat.value;
+        form.dataset.krok = '2';
+        krokT.textContent = 'zamówienie · krok 2 z 2';
+        start();
+        pomiar('diagnoza_temat', zrodlo(), temat.value);
+        // fokus w numerze: na telefonie od razu wysuwa klawiaturę
+        tel.focus({ preventScroll: true });
+        var r = karta.getBoundingClientRect();
+        if(r.top < 60 || r.top > innerHeight * 0.3) window.scrollBy({ top: r.top - 76, behavior: redukcja ? 'auto' : 'smooth' });
+      });
+    });
+    (form.querySelector('[data-dg-zmien]') as HTMLElement).addEventListener('click', function(){
+      form.dataset.krok = '1';
+      krokT.textContent = 'zamówienie · krok 1 z 2';
+      var b = form.querySelector<HTMLButtonElement>('.dg-tm[data-temat="' + temat.value + '"]');
+      if(b) b.focus();
+    });
+
+    // Telefon: ptaszek w trakcie pisania, komunikat dopiero po wyjściu z pola
+    function sprawdzTel(koniec: boolean){
+      var v = tel.value.trim(), n = numer(v), f = pole(tel);
+      if(n.ok){ czysc(tel); f.classList.add('ok'); return true; }
+      f.classList.remove('ok');
+      if(!koniec){ if(f.classList.contains('err') && !v) czysc(tel); return false; }
+      if(!v) blad(tel, 'Wpiszcie numer, Piotr zadzwoni na niego, żeby umówić rozmowę.');
+      else if(n.pl && n.c.length > 9) blad(tel, 'Za dużo cyfr. Polski numer ma 9 cyfr, np. 571 000 000.');
+      else blad(tel, n.pl ? 'Brakuje ' + (9 - n.c.length) + ' ' + (9 - n.c.length === 1 ? 'cyfry' : 'cyfr') + '. Polski numer ma 9 cyfr, np. 571 000 000.' : 'Numer zagraniczny wpiszcie razem z kierunkowym, np. +49 151 0000000.');
+      return false;
+    }
+    tel.addEventListener('input', function(){ start(); sprawdzTel(false); });
+    tel.addEventListener('blur', function(){
+      if(!tel.value.trim()) return;
+      if(sprawdzTel(true)){ var n = numer(tel.value); if(n.pl) tel.value = n.pelny.replace('+48 ', ''); }
+    });
+    function sprawdzMail(){
+      var v = mail.value.trim();
+      if(!v || MAIL_OK.test(v)){ czysc(mail); return true; }
+      blad(mail, 'Adres wygląda na niepełny, np. jan@firma.pl. Możecie też zostawić to pole puste.');
+      return false;
+    }
+    mail.addEventListener('input', function(){ start(); if(pole(mail).classList.contains('err') && (!mail.value.trim() || MAIL_OK.test(mail.value.trim()))) czysc(mail); });
+    mail.addEventListener('blur', sprawdzMail);
+    opisEl.addEventListener('input', start);
+    function sprawdzZgode(){
+      var ok = zgoda.checked, f = pole(zgoda);
+      wierszZgody.classList.toggle('err', !ok);
+      f.classList.toggle('err', !ok);
+      (f.querySelector('.kt-err') as HTMLElement).textContent = ok ? '' : 'Zaznaczcie zgodę, żebyśmy mogli oddzwonić.';
+      return ok;
+    }
+    zgoda.addEventListener('change', function(){ if(zgoda.checked || pole(zgoda).classList.contains('err')) sprawdzZgode(); });
+
+    function pora(){ var r = form.querySelector<HTMLInputElement>('input[name="pora"]:checked'); return r ? r.value : 'Obojętnie'; }
+    function wiadomosc(){
+      var opis = (opisEl.value || '').trim();
+      return ['Bezpłatna diagnoza', 'Temat: ' + (temat.value || '(nie wybrano)'), 'Pora telefonu: ' + pora()].join('\n') + (opis ? '\n\n' + opis : '');
+    }
+    function pokazOk(bezPomiaru?: boolean){
+      var echo = okBox.querySelector('[data-dg-echo]') as HTMLElement, echoP = okBox.querySelector('[data-dg-echo-pora]') as HTMLElement;
+      if(tel.value.trim()) echo.textContent = numer(tel.value).pelny;
+      var p = pora();
+      echoP.textContent = p === 'Obojętnie' ? '' : ' (między ' + p.replace('–', ' a ') + ')';
+      if(!bezPomiaru) pomiar('formularz_sukces', zrodlo());
+      form.hidden = true;
+      okBox.hidden = false;
+      krokT.textContent = 'zamówienie przyjęte';
+      okBox.scrollIntoView({ block: 'nearest' });
+      okBox.focus({ preventScroll: true });
+    }
+    var AWARIE: Record<string, string[]> = {
+      'brak-konfiguracji': ['Formularz jest chwilowo wyłączony.', 'Zgłoszenie nie zostało wysłane, a ponowna próba nic nie zmieni.'],
+      'telefon': ['Serwer nie przyjął numeru.', 'Sprawdźcie, czy numer ma wszystkie cyfry, i spróbujcie jeszcze raz.'],
+      'email': ['Serwer nie przyjął adresu e-mail.', 'Poprawcie adres albo zostawcie pole puste.'],
+      'domyslna': ['Zgłoszenie nie doszło.', 'Wpisane dane zostały w formularzu — spróbujcie jeszcze raz za chwilę.']
+    };
+    function pokazAwarie(kod: string){
+      pomiar('formularz_blad', zrodlo(), kod || 'domyslna');
+      var tr = AWARIE[kod] || AWARIE.domyslna;
+      (awaria.querySelector('[data-dg-awaria-t]') as HTMLElement).textContent = tr[0];
+      (awaria.querySelector('[data-dg-awaria-d]') as HTMLElement).textContent = tr[1];
+      (awaria.querySelector('[data-dg-mailto]') as HTMLAnchorElement).href = 'mailto:' + MAIL
+        + '?subject=' + encodeURIComponent('Bezpłatna diagnoza — zgłoszenie')
+        + '&body=' + encodeURIComponent('Telefon: ' + numer(tel.value).pelny + '\nE-mail: ' + mail.value.trim() + '\n\n' + wiadomosc());
+      awaria.hidden = false;
+      awaria.scrollIntoView({ block: 'nearest' });
+    }
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      if(wysylam) return;
+      if(form.dataset.krok !== '2'){ (form.querySelector('.dg-tm') as HTMLElement).focus(); return; }
+      var okTel = sprawdzTel(true), okMail = sprawdzMail(), okZgoda = sprawdzZgode();
+      if(!okTel){ tel.focus(); return; }
+      if(!okMail){ mail.focus(); return; }
+      if(!okZgoda){ zgoda.focus(); return; }
+      wysylam = true;
+      btn.disabled = true;
+      btn.classList.add('wysyla');
+      var napis = etykieta.textContent;
+      etykieta.textContent = 'Wysyłam…';
+      awaria.hidden = true;
+      fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          email: mail.value.trim(),
+          telefon: numer(tel.value).pelny,
+          wiadomosc: wiadomosc(),
+          firma_www: (form.elements.namedItem('kontrola') as HTMLInputElement).value || '',
+          zrodlo: zrodlo()
+        })
+      })
+        .then(function(r){
+          if(r.ok){
+            btn.classList.remove('wysyla');
+            btn.classList.add('wyslane');
+            etykieta.textContent = 'Zamówione';
+            if(redukcja) pokazOk(); else setTimeout(function(){ pokazOk(); }, 850);
+            return;
+          }
+          return r.json().catch(function(){ return {}; }).then(function(j: any){ throw new Error(j.blad || 'domyslna'); });
+        })
+        .catch(function(err){
+          wysylam = false;
+          btn.disabled = false;
+          btn.classList.remove('wysyla');
+          etykieta.textContent = napis;
+          pokazAwarie(err && err.message);
+        });
+    });
+    // Podgląd ekranu po wysłaniu bez wysyłki: ?sukces=1 (tylko kartka w hero)
+    if(location.search.indexOf('sukces=1') > -1 && /hero/.test(zrodlo())){
+      tel.value = '571 000 000';
+      pokazOk(true);
+    }
+  });
+
+  // Przyciski prowadzące do kartki (menu „Diagnoza”) — zapis kliknięcia
+  document.querySelectorAll('a[href="#diagnoza"]').forEach(function(a){
+    a.addEventListener('click', function(){ pomiar('cta_klik', 'Bezpłatna diagnoza'); });
+  });
+</script>
+</LaBase>
