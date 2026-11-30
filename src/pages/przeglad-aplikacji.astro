@@ -30,9 +30,9 @@
 const PROMO = {
   cena: '4 900 zł',             // netto
   zwykle: 'od 12 000 zł',       // netto, cena analizy technicznej z /guided-coding/audyt-aplikacji
-  koniecISO: '2026-11-30T23:59:59+01:00',
-  koniecTxt: '30 listopada',
-  koniecKr: '30.11',
+  koniecISO: '2026-12-07T23:59:59+01:00',
+  koniecTxt: '7 grudnia',
+  koniecKr: '7.12',
 };
 const ZRODLO = 'Przegląd aplikacji · listopad';
 
@@ -573,7 +573,7 @@ const CURSOR = '<svg viewBox="-2 -2 42 60" aria-hidden="true"><path d="M0 0 L0 5
 <p class="pa-cena"><span class="pa-cena-k">Przegląd aplikacji <em>do {PROMO.koniecTxt}</em></span><b>{PROMO.cena} <small>netto</small></b><s>zwykle {PROMO.zwykle}</s></p>
 <div class="pa-h-ak">
 <a href="#zgloszenie" class="v3-btn" data-skad="hero">Zgłoś aplikację do przeglądu <span aria-hidden="true">→</span></a>
-<span class="pa-h-od" data-od-krotko>Cena listopadowa jeszcze przez <b>kilka dni</b></span>
+<span class="pa-h-od" data-od-krotko>Cena promocyjna jeszcze przez <b>kilka dni</b></span>
 </div>
 </div>
 <figure class="pa-h-sc" role="img" aria-label="Panel zamówień hurtowni instalacyjnej Instalvo pod adresem panel.instalvo.pl: lista listopadowych zamówień oddziału w Poznaniu, liczba zamówień, wartość i wykres. Na przycisk eksportu najeżdża ramka przeglądu z kursorem Marcela." style="margin:0">
@@ -759,7 +759,7 @@ const CURSOR = '<svg viewBox="-2 -2 42 60" aria-hidden="true"><path d="M0 0 L0 5
 </div>
 
 <form class="zl" id="zlecenie" novalidate>
-<div class="zl-gl"><h3>Zlecenie przeglądu<small>aplikacji zbudowanej z&nbsp;AI</small></h3><span>nr <b data-zl-nr>PA/11/2026</b><br><span data-zl-data>listopad 2026</span></span></div>
+<div class="zl-gl"><h3>Zlecenie przeglądu<small>aplikacji zbudowanej z&nbsp;AI</small></h3><span>nr <b data-zl-nr>PA/12/2026</b><br><span data-zl-data>grudzień 2026</span></span></div>
 <div class="zl-p"><label class="zl-lab" for="zl-app">Co to za aplikacja? <small>(jedno zdanie)</small></label><input class="zl-i" id="zl-app" name="aplikacja" type="text" maxlength="240" placeholder="Np. panel zamówień działu handlowego" autocomplete="off"></div>
 <fieldset class="zl-p"><legend>Ile osób na niej pracuje?</legend><div class="zl-ch">
 {['do 5', '6–20', '21–50', 'ponad 50'].map((v) => <label><input type="radio" name="osoby" value={v}><span>{v}</span></label>)}
@@ -774,7 +774,7 @@ const CURSOR = '<svg viewBox="-2 -2 42 60" aria-hidden="true"><path d="M0 0 L0 5
 <label class="zl-z"><input type="checkbox" name="zgoda"><span class="zl-box" aria-hidden="true"></span><span>Zgoda na kontakt w&nbsp;sprawie zgłoszenia (<a href="/polityka-prywatnosci">polityka prywatności</a>)</span></label>
 <button type="submit" class="v3-btn"><i class="zl-wt" style="font-style:normal">Zadzwońcie do mnie</i><span aria-hidden="true">→</span></button>
 <p class="zl-ok" role="status"></p>
-<div class="zl-dol"><span>Cena listopadowa</span><b>{PROMO.cena} netto</b></div>
+<div class="zl-dol"><span>Cena promocyjna</span><b>{PROMO.cena} netto</b></div>
 <div class="zl-hp" aria-hidden="true"><input name="kontrola" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true"></div>
 <div class="zl-pc" aria-hidden="true"><b>Przyjęte<br>do przeglądu</b><span data-zl-pc>Let's automate</span></div>
 </form>
@@ -842,17 +842,17 @@ addEventListener('scroll',ruch,{passive:true});
 addEventListener('resize',()=>{ heroMk(); sceny.forEach(s=>{ const k=s.k; s.k=-1; ustaw(s,k<0?0:k); }); ruch(); });
 document.fonts&&document.fonts.ready.then(()=>{ heroMk(); sceny.forEach(s=>{ if(s.k>=0){ const k=s.k; ustaw(s,k); } }); });
 
-/* ----- odliczanie do końca ceny listopadowej ----- */
+/* ----- odliczanie do końca ceny promocyjnej (przedłużona do 7.12 na prośbę Szymona 30.11) ----- */
 const KON=new Date($('[data-koniec]').dataset.koniec).getTime();
 const odD=$('[data-od-duzy]'), odK=$('[data-od-krotko]'), odP=$('[data-od-pas]');
 const dni=n=>n===1?'1 dzień':n+' dni';
 function odlicz(){
   const r=KON-Date.now();
-  if(r<=0){ if(odD) odD.innerHTML='<span>Cena listopadowa się skończyła. Zadzwońcie, podamy aktualną.</span>'; if(odK) odK.textContent=''; if(odP) odP.textContent='cena listopadowa minęła'; return false; }
+  if(r<=0){ if(odD) odD.innerHTML='<span>Cena promocyjna się skończyła. Zadzwońcie, podamy aktualną.</span>'; if(odK) odK.textContent=''; if(odP) odP.textContent='cena promocyjna minęła'; return false; }
   const d=Math.floor(r/864e5), h=Math.floor(r/36e5)%24, m=Math.floor(r/6e4)%60, s=Math.floor(r/1e3)%60, z=v=>String(v).padStart(2,'0');
   const u=(k,v)=>{ const el=$(`[data-od="${k}"]`); if(el) el.firstChild.nodeValue=v; };
   u('d',d); u('h',z(h)); u('m',z(m)); u('s',z(s));
-  if(odK) odK.innerHTML=d>=1?`Cena listopadowa jeszcze przez <b>${dni(d)}</b>`:`Cena listopadowa jeszcze przez <b>${h} godz. ${z(m)} min</b>`;
+  if(odK) odK.innerHTML=d>=1?`Cena promocyjna jeszcze przez <b>${dni(d)}</b>`:`Cena promocyjna jeszcze przez <b>${h} godz. ${z(m)} min</b>`;
   if(odP) odP.textContent=d>=1?`jeszcze ${dni(d)}`:`ostatni dzień`;
   return true;
 }
