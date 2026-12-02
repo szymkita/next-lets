@@ -19,6 +19,7 @@
 import { put } from '@vercel/blob';
 import { createHash } from 'node:crypto';
 import { zapisz, visitor, device } from './_staty.js';
+import { pobranieDla, wyslijLinkPobrania } from './_pobrania.js';
 
 // Meta Conversions API: po przyjętym zgłoszeniu wysyłamy Lead z serwera na
 // piksel letsautomate.pl, z tym samym event_id, z którym Lead wysyła
@@ -106,6 +107,25 @@ export default async function handler(req, res) {
   // Kod polecającego z `?ref=` w adresie (zapamiętany w przeglądarce, jak
   // na starym serwisie) — puste, gdy nikt nie polecił.
   const referrer = CZYSC(dane.referrer, 120);
+  // Formularze pobrania (od 2.12.2026, /mapa-czynnosci v7): imię, firma, zgoda marketingowa i UTM-y idą
+  // w osobnych polach do Blob i webhooka (Make dopisuje osobę do listy marketingowej), a nie tylko w treści.
+  const imie = CZYSC(dane.imie, 80);
+  const firma = CZYSC(dane.firma, 160);
+  const zgodaMarketing = dane.zgoda_marketingowa === true;
+  const utm = {};
+  if (dane.utm && typeof dane.utm === 'object') {
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+      const v = CZYSC(dane.utm[k], 80);
+      if (v) utm[k] = v;
+    }
+  }
+  const pobranie = pobranieDla(zrodlo);
+  const dodatkowe = {
+    ...(imie ? { imie } : {}),
+    ...(firma ? { firma } : {}),
+    ...(pobranie ? { zgoda_marketingowa: zgodaMarketing, lista: pobranie.lista } : {}),
+    ...(Object.keys(utm).length ? { utm } : {}),
+  };
 
   const kiedy = new Date().toISOString();
 
@@ -125,7 +145,8 @@ export default async function handler(req, res) {
         contentType: 'application/json',
       }).catch((e) => console.error('[kontakt] zapis odrzuconego nie wyszedł:', e));
     }
-    return res.status(200).json({ ok: true });
+    // Plik i tak oddajemy: pułapkę czasem wypełnia autouzupełnianie za człowieka, a materiał nie jest tajny.
+    return res.status(200).json({ ok: true, ...(pobranie ? { pobierz: { zip: pobranie.zip, xlsx: pobranie.xlsx } } : {}) });
   }
 
   // Od 21.11.2026 wystarczy jeden kanał kontaktu: e-mail albo telefon (szybki kontakt na /marza:
@@ -135,10 +156,14 @@ export default async function handler(req, res) {
   if (telefon && telefon.replace(/\D/g, '').length < 9) { await stat(req, 'zgloszenie_blad', dane, { powod: 'telefon', zrodlo: zrodlo.split(' · ')[0].slice(0, 60) }); return res.status(422).json({ blad: 'telefon' }); }
 
   const tresc = [
+    imie ? `Imię: ${imie}` : null,
+    firma ? `Firma: ${firma}` : null,
     `E-mail: ${email || '—'}`,
     telefon ? `Telefon: ${telefon}` : 'Telefon: —',
     `Skąd: ${zrodlo}`,
     referrer ? `Polecenie (ref): ${referrer}` : null,
+    pobranie ? `Zgoda marketingowa: ${zgodaMarketing ? 'tak' : 'nie'} · lista: ${pobranie.lista}` : null,
+    Object.keys(utm).length ? `UTM: ${Object.entries(utm).map(([k, v]) => `${k}=${v}`).join(', ')}` : null,
     `Kiedy: ${kiedy}`,
     '',
     wiadomosc || '(bez wiadomości)',
@@ -150,7 +175,7 @@ export default async function handler(req, res) {
     kanaly.push('blob');
     const plik = `zgloszenia/${kiedy.slice(0, 7)}/${kiedy.replace(/[:.]/g, '-')}.json`;
     wysylki.push(
-      put(plik, JSON.stringify({ email, telefon, wiadomosc, zrodlo, referrer, kiedy }, null, 2), {
+      put(plik, JSON.stringify({ email, telefon, wiadomosc, zrodlo, referrer, kiedy, ...dodatkowe }, null, 2), {
         access: 'private',
         addRandomSuffix: true,
         contentType: 'application/json',
@@ -164,7 +189,7 @@ export default async function handler(req, res) {
       fetch(process.env.WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, telefon, wiadomosc, zrodlo, referrer, kiedy }),
+        body: JSON.stringify({ email, telefon, wiadomosc, zrodlo, referrer, kiedy, ...dodatkowe }),
       })
     );
   }
@@ -219,7 +244,9 @@ export default async function handler(req, res) {
   await Promise.all([
     wyslijDoMety(req, { email, telefon, zrodlo, meta: dane.meta && typeof dane.meta === 'object' ? dane.meta : null }),
     stat(req, 'zgloszenie', dane, { zrodlo: zrodlo.split(' · ')[0].slice(0, 60), miejsce: zrodlo.split(' · ').slice(-1)[0].slice(0, 60), telefon: !!telefon }),
+    ...(pobranie ? [wyslijLinkPobrania({ email, imie, p: pobranie })] : []),
   ]);
 
-  return res.status(200).json({ ok: true });
+  // Pobranie za e-mail: adres plików dostaje dopiero ta odpowiedź (i mail), nie ma go w kodzie strony.
+  return res.status(200).json({ ok: true, ...(pobranie ? { pobierz: { zip: pobranie.zip, xlsx: pobranie.xlsx } } : {}) });
 }
