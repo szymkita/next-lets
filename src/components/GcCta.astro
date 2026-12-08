@@ -327,6 +327,7 @@ Odpisujemy w {odpowiedz} i proponujemy godzinę. Rozmowa jest bezpłatna i bez z
 </style>
 
 <script>
+  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
   // Formularz kontaktowy podstron. Jeden na stronę, ale skrypt i tak
   // przechodzi pętlą — komponent bywa wstawiony dwa razy w wariantach roboczych.
   (function(){
@@ -416,6 +417,7 @@ Odpisujemy w {odpowiedz} i proponujemy godzinę. Rozmowa jest bezpłatna i bez z
           else { bladWl(el, v ? r.msg : 'To pole jest wymagane.'); if(!pierwszy) pierwszy = el; }
         });
         wierszZgody.classList.toggle('err', !zgoda.checked);
+        zgodaKomunikat(zgoda, wierszZgody, !zgoda.checked);
         if(!zgoda.checked && !pierwszy) pierwszy = zgoda;
         return pierwszy;
       }
@@ -425,7 +427,12 @@ Odpisujemy w {odpowiedz} i proponujemy godzinę. Rozmowa jest bezpłatna i bez z
         // Pierwsze dotknięcie pola — początek lejka. Bez treści, bez wartości.
         if(!zaczety){ zaczety = true; pomiar('formularz_start', { usluga: usluga }); }
       });
-      zgoda.addEventListener('change', function(){ wierszZgody.classList.toggle('err', !zgoda.checked); });
+      // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
+      wlaczFormularz(form, { przycisk: btn, popraw: function(el){ if(pole(el)) bladWyl(el); } });
+      zgoda.addEventListener('change', function(){
+        wierszZgody.classList.toggle('err', !zgoda.checked);
+        if(zgoda.checked) zgodaKomunikat(zgoda, wierszZgody, false);
+      });
 
       function telefonPelny(){
         return (form.elements.kierunkowy.value + ' ' + (form.elements.telefon.value || '').trim()).trim();
@@ -472,7 +479,8 @@ Odpisujemy w {odpowiedz} i proponujemy godzinę. Rozmowa jest bezpłatna i bez z
         e.preventDefault();
         if(wysylam) return;
         var zly = sprawdz();
-        if(zly){ zly.focus(); return; }
+        if(zly){ odrzuc(form, btn, zly); return; }
+        schowajZbiorczy(form);
 
         wysylam = true;
         btn.disabled = true;

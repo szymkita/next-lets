@@ -285,6 +285,7 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
 </style>
 
 <script>
+  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
   // Kopiowanie adresu e-mail.
   document.querySelectorAll<HTMLButtonElement>('[data-kn-kopiuj]').forEach(function(b){
     var t = b.querySelector('[data-kn-kopiuj-t]');
@@ -368,6 +369,7 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
         else { blad(x, v ? r.msg : 'To pole jest wymagane.'); if(!pierwszy) pierwszy = x; }
       });
       wierszZgody.classList.toggle('err', !zgoda.checked);
+      zgodaKomunikat(zgoda, wierszZgody as HTMLElement, !zgoda.checked);
       if(!zgoda.checked && !pierwszy) pierwszy = zgoda;
       return pierwszy as HTMLElement | null;
     }
@@ -376,7 +378,12 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
       if(pole(t)) dobrze(t);
       if(!zaczety){ zaczety = true; pomiar('formularz_start'); }
     });
-    zgoda.addEventListener('change', function(){ wierszZgody.classList.toggle('err', !zgoda.checked); });
+    // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
+    wlaczFormularz(f, { przycisk: btn, popraw: function(x){ if(pole(x)) dobrze(x); } });
+    zgoda.addEventListener('change', function(){
+      wierszZgody.classList.toggle('err', !zgoda.checked);
+      if(zgoda.checked) zgodaKomunikat(zgoda, wierszZgody as HTMLElement, false);
+    });
     function telefon(){ return ((f.elements.namedItem('kierunkowy') as HTMLSelectElement).value + ' ' + (el('telefon').value || '').trim()).trim(); }
     function opis(){ return (el('wiadomosc').value || '').trim(); }
     function ustaw(sel: string, tekst: string){ var x = okBox.querySelector(sel); if(x) x.textContent = tekst; }
@@ -426,7 +433,8 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
       e.preventDefault();
       if(wysylam) return;
       var zly = sprawdz();
-      if(zly){ zly.focus(); return; }
+      if(zly){ odrzuc(f, btn, zly); return; }
+      schowajZbiorczy(f);
       wysylam = true;
       btn.disabled = true;
       btn.classList.add('wysyla');

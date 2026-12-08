@@ -842,6 +842,9 @@ requestAnimationFrame(frame);
    POST /api/kontakt jak formularz strony (Zgody.astro dokłada Lead dla Mety).
    Do statystyk idzie tylko skąd i czy telefon czy e-mail, nigdy same dane. */
 (()=>{
+// NEK (wariant ?r=nekrolog) był zdefiniowany tylko w bloku animacji wyżej; bez tej linii wysyłka kończyła się
+// błędem „NEK is not defined” na „Wysyłam…” i żadne zgłoszenie z karteczki nie wychodziło (naprawa 9.12.2026).
+const NEK=!!document.querySelector('.hist.r-nek');
 const $=(s)=>document.querySelector(s), $$=(s)=>[...document.querySelectorAll(s)];
 const stat=(e,p)=>{try{window.laStat&&window.laStat(e,p||{});}catch(x){}};
 const kartka=$('#kartka'), f=$('#kF'), inp=$('#kK'), err=$('#kE'), zg=$('#kZ'), btn=$('#kB'), btnT=$('#kBT'), ok=$('#kOk'), okT=$('#kOkT'), kc=$('#kc'), sekcja=document.getElementById('kontakt'), reszta=$('#wyscig');
@@ -853,7 +856,7 @@ kartka.classList.add('pre');
 const przyklej=()=>{kartka.classList.add('on'); requestAnimationFrame(()=>kartka.classList.remove('pre'));};
 if('IntersectionObserver' in window&&!window.__snap){new IntersectionObserver((es,o)=>es.forEach(x=>{if(x.isIntersecting){przyklej();o.disconnect();}}),{threshold:.25}).observe(kartka);} else przyklej();
 /* wszystkie „chcę” na stronie prowadzą do karteczki */
-const doKartki=(skad)=>e=>{e.preventDefault(); stat('karteczka_klik',{skad:skad}); sekcja.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>{try{inp.focus({preventScroll:true});}catch(x){}},700);};
+const doKartki=(skad)=>e=>{e.preventDefault(); stat('karteczka_klik',{skad:skad}); sekcja.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>{try{inp.setAttribute('data-la-autofokus',''); inp.focus({preventScroll:true});}catch(x){}},700);};
 kc.addEventListener('click',doKartki('rog'));
 $$('a[href="#kontakt"]').forEach(a=>{if(a!==kc)a.addEventListener('click',doKartki(a.id==='barCta'?'pasek':'tresc'));});
 $$('[data-tel]').forEach(el=>el.addEventListener('click',()=>stat('tel_klik',{skad:el.dataset.tel})));

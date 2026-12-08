@@ -522,6 +522,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
 </script>
 
 <script>
+  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
   var redukcja = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Formularz w hero ----
@@ -564,6 +565,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
         else { blad(el, v ? r.msg : 'To pole jest wymagane.'); if(!pierwszy) pierwszy = el; }
       });
       wierszZgody.classList.toggle('err', !zgoda.checked);
+      zgodaKomunikat(zgoda, wierszZgody, !zgoda.checked);
       if(!zgoda.checked && !pierwszy) pierwszy = zgoda;
       return pierwszy;
     }
@@ -571,7 +573,12 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
       if(pole(e.target)) dobrze(e.target);
       if(!zaczety){ zaczety = true; pomiar('formularz_start'); }
     });
-    zgoda.addEventListener('change', function(){ wierszZgody.classList.toggle('err', !zgoda.checked); });
+    // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
+    wlaczFormularz(form, { przycisk: btn, popraw: function(el){ if(pole(el)) dobrze(el); } });
+    zgoda.addEventListener('change', function(){
+      wierszZgody.classList.toggle('err', !zgoda.checked);
+      if(zgoda.checked) zgodaKomunikat(zgoda, wierszZgody, false);
+    });
     function telefon(){ return (form.elements.kierunkowy.value + ' ' + (form.elements.telefon.value || '').trim()).trim(); }
     function opis(){ return (form.elements.wiadomosc.value || '').trim(); }
     function pokazOk(bezPomiaru){
@@ -602,7 +609,8 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
       e.preventDefault();
       if(wysylam) return;
       var zly = sprawdz();
-      if(zly){ zly.focus(); return; }
+      if(zly){ odrzuc(form, btn, zly); return; }
+      schowajZbiorczy(form);
       wysylam = true;
       btn.disabled = true;
       btn.classList.add('wysyla');
@@ -641,7 +649,8 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
     document.querySelectorAll('a[href="#formularz"]').forEach(function(a){
       a.addEventListener('click', function(){
         pomiar('cta_klik');
-        setTimeout(function(){ if(!form.hidden) form.elements.email.focus({ preventScroll: true }); }, 450);
+        // data-la-autofokus: staty.js nie liczy tego fokusu jako rozpoczęcia formularza.
+        setTimeout(function(){ if(!form.hidden){ form.elements.email.setAttribute('data-la-autofokus', ''); form.elements.email.focus({ preventScroll: true }); } }, 450);
       });
     });
     // Podgląd ekranu po wysłaniu bez wysyłki: ?sukces=1

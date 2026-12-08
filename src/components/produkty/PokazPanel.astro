@@ -175,6 +175,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
 </style>
 
 <script>
+  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../../lib/formularz-bledy';
   (() => {
     const d = document.querySelector<HTMLDialogElement>('[data-pp]');
     if (!d || typeof d.showModal !== 'function') return;
@@ -222,7 +223,9 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
       pomiar('cta_klik');
       // Kursor w pierwszym polu tylko przy myszy: na telefonie klawiatura
       // od razu zasłoniłaby panel, zanim ktoś przeczyta, o co pytamy.
-      if (window.matchMedia('(pointer: fine)').matches) setTimeout(() => el('email').focus({ preventScroll: true }), 60);
+      // data-la-autofokus: staty.js nie liczy tego fokusu jako rozpoczęcia formularza
+      // (do 9.12 każde otwarcie panelu wyglądało w statystykach jak „kliknął w e-mail i nic nie wpisał”).
+      if (window.matchMedia('(pointer: fine)').matches) setTimeout(() => { el('email').setAttribute('data-la-autofokus', ''); el('email').focus({ preventScroll: true }); }, 60);
     }
     document.querySelectorAll<HTMLAnchorElement>('[data-pokaz]').forEach((a) => {
       a.addEventListener('click', (e) => {
@@ -251,6 +254,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
         else { blad(x, v ? r.msg : 'To pole jest wymagane.'); if (!pierwszy) pierwszy = x; }
       });
       wierszZgody.classList.toggle('err', !zgoda.checked);
+      zgodaKomunikat(zgoda, wierszZgody, !zgoda.checked);
       if (!zgoda.checked && !pierwszy) pierwszy = zgoda;
       return pierwszy as HTMLInputElement | null;
     }
@@ -259,7 +263,12 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
       if (pole(t)) dobrze(t);
       if (!zaczety) { zaczety = true; pomiar('formularz_start'); }
     });
-    zgoda.addEventListener('change', () => wierszZgody.classList.toggle('err', !zgoda.checked));
+    // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
+    wlaczFormularz(form, { przycisk: btn, popraw: (x) => { if (pole(x)) dobrze(x); } });
+    zgoda.addEventListener('change', () => {
+      wierszZgody.classList.toggle('err', !zgoda.checked);
+      if (zgoda.checked) zgodaKomunikat(zgoda, wierszZgody, false);
+    });
     const telefon = () => (el('kierunkowy').value + ' ' + (el('telefon').value || '').trim()).trim();
     const opis = () => (el('wiadomosc').value || '').trim();
     function pokazOk() {
@@ -288,7 +297,8 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
       e.preventDefault();
       if (wysylam) return;
       const zly = sprawdz();
-      if (zly) { zly.focus(); return; }
+      if (zly) { odrzuc(form, btn, zly); return; }
+      schowajZbiorczy(form);
       wysylam = true;
       btn.disabled = true;
       const napis = etykieta.textContent;

@@ -476,6 +476,7 @@ const faq = [
 </script>
 
 <script>
+  import { wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
   var redukcja = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Kartka „Zamówienie diagnozy” (dwa egzemplarze: hero i koniec) ----
@@ -572,9 +573,15 @@ const faq = [
       wierszZgody.classList.toggle('err', !ok);
       f.classList.toggle('err', !ok);
       (f.querySelector('.kt-err') as HTMLElement).textContent = ok ? '' : 'Zaznaczcie zgodę, żebyśmy mogli oddzwonić.';
+      if(ok) zgoda.removeAttribute('aria-invalid'); else zgoda.setAttribute('aria-invalid', 'true');
       return ok;
     }
     zgoda.addEventListener('change', function(){ if(zgoda.checked || pole(zgoda).classList.contains('err')) sprawdzZgode(); });
+    // Autouzupełnianie i change: numer i e-mail sprawdzane jak przy pisaniu (formularz-bledy.ts).
+    wlaczFormularz(form, { przycisk: btn, popraw: function(el){
+      if(el === tel) sprawdzTel(false);
+      else if(el === mail && pole(mail).classList.contains('err') && MAIL_OK.test(mail.value.trim())) czysc(mail);
+    } });
 
     function pora(){ var r = form.querySelector<HTMLInputElement>('input[name="pora"]:checked'); return r ? r.value : 'Obojętnie'; }
     function wiadomosc(){
@@ -615,9 +622,9 @@ const faq = [
       if(wysylam) return;
       if(form.dataset.krok !== '2'){ (form.querySelector('.dg-tm') as HTMLElement).focus(); return; }
       var okTel = sprawdzTel(true), okMail = sprawdzMail(), okZgoda = sprawdzZgode();
-      if(!okTel){ tel.focus(); return; }
-      if(!okMail){ mail.focus(); return; }
-      if(!okZgoda){ zgoda.focus(); return; }
+      var zly = !okTel ? tel : !okMail ? mail : !okZgoda ? zgoda : null;
+      if(zly){ odrzuc(form, btn, zly); return; }
+      schowajZbiorczy(form);
       wysylam = true;
       btn.disabled = true;
       btn.classList.add('wysyla');

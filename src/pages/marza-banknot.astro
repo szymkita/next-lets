@@ -579,7 +579,7 @@ const MAIL=/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
 let otw=false, wysylam=false, wyslane=false;
 function widac(){ const vh=innerHeight, h=hero.getBoundingClientRect(), k=kon.getBoundingClientRect(); const on=!wyslane&&h.bottom<vh*.4&&k.top>vh*.85; pas.classList.toggle('on',on); if(!on&&otw&&k.top<vh*.85) zamknij(); }
 addEventListener('scroll',widac,{passive:true}); addEventListener('resize',widac); widac();
-function otworz(skad){ otw=true; pas.classList.add('otw'); stat('banknot_otworz',{skad}); setTimeout(()=>{try{$('.kz-i',$('.ark')).focus({preventScroll:true});}catch(x){}},320); }
+function otworz(skad){ otw=true; pas.classList.add('otw'); stat('banknot_otworz',{skad}); setTimeout(()=>{try{const a=$('.kz-i',$('.ark')); a.setAttribute('data-la-autofokus',''); a.focus({preventScroll:true});}catch(x){}},320); }
 function zamknij(){ otw=false; pas.classList.remove('otw'); }
 $$('[data-otworz]').forEach(b=>b.addEventListener('click',()=>otworz(b.dataset.otworz)));
 $$('[data-zamknij]',pas).forEach(b=>b.addEventListener('click',zamknij));

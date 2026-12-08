@@ -863,7 +863,7 @@ const pas=$('#pas'), zg=$('#zgloszenie');
 let wyslane=false;
 function pasek(){ const vh=innerHeight, h=hero.getBoundingClientRect(), z=zg.getBoundingClientRect(); const on=!wyslane&&h.bottom<vh*.35&&(z.top>vh*.9||z.bottom<vh*.2); pas.classList.toggle('on',on); pas.setAttribute('aria-hidden',on?'false':'true'); $$('a',pas).forEach(a=>a.tabIndex=on?0:-1); }
 let skad='zlecenie';
-$$('[data-skad]').forEach(a=>a.addEventListener('click',e=>{ skad=a.dataset.skad; stat('przeglad_cta',{skad}); e.preventDefault(); const f=$('#zlecenie'); const y=f.getBoundingClientRect().top+scrollY-(innerWidth<1000?72:96); scrollTo({top:y,behavior:RM?'auto':'smooth'}); setTimeout(()=>{try{$('#zl-app').focus({preventScroll:true});}catch(x){}},RM?0:700); }));
+$$('[data-skad]').forEach(a=>a.addEventListener('click',e=>{ skad=a.dataset.skad; stat('przeglad_cta',{skad}); e.preventDefault(); const f=$('#zlecenie'); const y=f.getBoundingClientRect().top+scrollY-(innerWidth<1000?72:96); scrollTo({top:y,behavior:RM?'auto':'smooth'}); setTimeout(()=>{try{const a=$('#zl-app'); a.setAttribute('data-la-autofokus',''); a.focus({preventScroll:true});}catch(x){}},RM?0:700); }));
 $$('[data-tel]').forEach(a=>a.addEventListener('click',()=>stat('tel_klik',{skad:a.dataset.tel})));
 
 /* ----- zlecenie przeglądu: POST /api/kontakt (Zgody.astro dokłada Lead dla Mety) ----- */

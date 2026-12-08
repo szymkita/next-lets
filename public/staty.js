@@ -150,14 +150,31 @@
   }
   // /api/hit przyjmuje p do 600 znaków: najpierw tniemy komunikaty, potem stany pól
   function zmiesc(p) { if (JSON.stringify(p).length > 560) p.komunikaty = (p.komunikaty || []).slice(0, 1); if (JSON.stringify(p).length > 560) delete p.stany; return p; }
-  document.addEventListener('focusin', function (ev) {
-    var pole = ev.target, f = formOf(pole);
+  // Fokus ustawiony przez skrypt strony (np. panel demo na /produkty, link do formularza) ma
+  // data-la-autofokus i nie liczy się jako start: start liczymy dopiero od kliknięcia, wpisania albo wejścia
+  // w pole przez osobę (do 9.12.2026 każde otwarcie panelu wyglądało jak „kliknął w e-mail i nic nie wpisał”).
+  function wejscieWPole(pole) {
+    var f = formOf(pole);
     if (!f || !liczone(pole) && !/SELECT/.test(pole.tagName || '')) return;
     var z = stanForm(f), np = nazwaPola(pole); if (!np) return;
     if (!f.dataset.laStart) { f.dataset.laStart = '1'; z.start = Date.now(); wyslij('formularz_start', { f: z.nf }); }
     z.ost = np;
     if (z.pola.indexOf(np) < 0) { z.pola.push(np); wyslij('pole', { f: z.nf, pole: np, nr: z.pola.length }); }
+  }
+  document.addEventListener('focusin', function (ev) {
+    var pole = ev.target;
+    if (pole && pole.hasAttribute && pole.hasAttribute('data-la-autofokus')) return;
+    wejscieWPole(pole);
   });
+  function poAutofokusie(ev) {
+    var pole = ev.target;
+    if (!pole || !pole.hasAttribute || !pole.hasAttribute('data-la-autofokus')) return;
+    pole.removeAttribute('data-la-autofokus');
+    if (ev.type !== 'focusout') wejscieWPole(pole); // osoba kliknęła albo pisze w polu, które miało już fokus
+  }
+  document.addEventListener('pointerdown', poAutofokusie, true);
+  document.addEventListener('input', poAutofokusie, true);
+  document.addEventListener('focusout', poAutofokusie, true);
   function poWyjsciuZPola(ev) {
     var el = ev.target, f = formOf(el); if (!f || !liczone(el)) return;
     var z = stanForm(f), np = nazwaPola(el), st = stanPola(el);
@@ -182,15 +199,30 @@
     }
     return r;
   };
+  // Komunikaty w formularzu i poza nim, jeśli pole wskazuje je przez aria-describedby (np. /mapa-czynnosci).
+  function opisy(f) {
+    var o = [];
+    [].slice.call(f.querySelectorAll('[aria-describedby]')).forEach(function (el) {
+      (el.getAttribute('aria-describedby') || '').split(/\s+/).forEach(function (id) { var d = id && document.getElementById(id); if (d && !f.contains(d) && o.indexOf(d) < 0) o.push(d); });
+    });
+    return o;
+  }
   function komunikaty(f) {
     var out = [];
-    [].slice.call(f.querySelectorAll('[aria-invalid="true"], .err, .error, .is-invalid, [class*="-err"], [class*="blad"]')).forEach(function (el) {
+    [].slice.call(f.querySelectorAll('[data-la-komunikat], [aria-invalid="true"], .err, .error, .is-invalid, [class*="-err"], [class*="blad"]')).concat(opisy(f)).forEach(function (el) {
       if (out.length >= 3) return;
       var r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || /^(INPUT|TEXTAREA|SELECT|LABEL)$/.test(el.tagName) || el.querySelector('input,textarea,select,label')) return; // sam komunikat, bez pola i etykiety
       var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
       if (t && t.length <= 80 && out.indexOf(t) < 0 && !/@|\d{6,}/.test(t)) out.push(t.slice(0, 60));
     });
     return out;
+  }
+  function widacKomunikat(f) {
+    var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    return [].slice.call(f.querySelectorAll('[data-la-komunikat], [class*="-err"], [class*="blad"], .error')).concat(opisy(f)).some(function (el) {
+      var r = el.getBoundingClientRect(), t = (el.textContent || '').trim();
+      return t && r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < vh && !el.querySelector('input,textarea,select,label');
+    });
   }
   document.addEventListener('submit', function (ev) {
     var f = ev.target; if (!f || f.tagName !== 'FORM') return;
@@ -200,9 +232,10 @@
     setTimeout(function () {
       if (z.wyslany && !przed) return; // zapytanie poszło, wynik przyjdzie w „formularz_odpowiedz”
       var st = stanyPol(z), zle = Object.keys(st).filter(function (k) { return !/^poprawny|^zaznaczone|^tekst/.test(st[k]); });
-      var el = f.querySelector('[aria-invalid="true"]');
-      wyslij('formularz_odrzucony', zmiesc({ f: z.nf, proba: z.proby, zle: zle.slice(0, 6), stany: st, komunikaty: komunikaty(f), fokus: el ? nazwaPola(el) : '' }));
-    }, 700);
+      var el = f.querySelector('[aria-invalid="true"]'), kom = komunikaty(f);
+      // kom: czy formularz pokazał jakikolwiek tekst o błędzie (1/0); kom_okno: czy taki tekst był na ekranie.
+      wyslij('formularz_odrzucony', zmiesc({ f: z.nf, proba: z.proby, zle: zle.slice(0, 6), kom: kom.length ? 1 : 0, kom_okno: widacKomunikat(f) ? 1 : 0, stany: st, komunikaty: kom, fokus: el ? nazwaPola(el) : '' }));
+    }, 1200); // po przewinięciu do złego pola (płynne przewijanie trwa do ~1 s), żeby kom_okno mówiło, co osoba widzi
   }, true);
   document.addEventListener('invalid', function (ev) { var p = ev.target; if (p && p.form) wyslij('pole_blad', { f: nazwaFormularza(p.form), pole: nazwaPola(p) }); }, true);
   // Porzucony: przy zamknięciu albo schowaniu strony, gdy formularz był zaczęty i nic nie poszło.
