@@ -142,6 +142,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
   .pp-zgoda{display:flex;align-items:flex-start;gap:10px;margin-top:16px;font-size:12.5px;line-height:1.5;color:var(--t2,#4c5850);cursor:pointer}
   .pp-zgoda input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--ziel-c,#0a7a52)}
   .pp-zgoda.err{color:#c2410c}
+  .pp-zgoda.err input{border-radius:3px;box-shadow:0 0 0 1.5px #d14b1d}
   .pp-zgoda a{color:var(--ziel-c,#0a7a52);font-weight:600}
   .pp-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
   .pp-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;margin-top:20px;border:0;border-radius:999px;background:var(--ziel,#00CD77);color:var(--ink,#0f1a14);font:inherit;font-size:16px;font-weight:700;cursor:pointer;transition:background .15s,transform .15s}
@@ -175,7 +176,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
 </style>
 
 <script>
-  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../../lib/formularz-bledy';
+  import { zgodaKomunikat, wlaczFormularz, odrzuc } from '../../lib/formularz-bledy';
   (() => {
     const d = document.querySelector<HTMLDialogElement>('[data-pp]');
     if (!d || typeof d.showModal !== 'function') return;
@@ -254,7 +255,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
         else { blad(x, v ? r.msg : 'To pole jest wymagane.'); if (!pierwszy) pierwszy = x; }
       });
       wierszZgody.classList.toggle('err', !zgoda.checked);
-      zgodaKomunikat(zgoda, wierszZgody, !zgoda.checked);
+      zgodaKomunikat(zgoda, wierszZgody, !zgoda.checked, 'pp-err');
       if (!zgoda.checked && !pierwszy) pierwszy = zgoda;
       return pierwszy as HTMLInputElement | null;
     }
@@ -264,7 +265,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
       if (!zaczety) { zaczety = true; pomiar('formularz_start'); }
     });
     // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
-    wlaczFormularz(form, { przycisk: btn, popraw: (x) => { if (pole(x)) dobrze(x); } });
+    wlaczFormularz(form, { popraw: (x) => { if (pole(x)) dobrze(x); } });
     zgoda.addEventListener('change', () => {
       wierszZgody.classList.toggle('err', !zgoda.checked);
       if (zgoda.checked) zgodaKomunikat(zgoda, wierszZgody, false);
@@ -297,8 +298,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-pp-mailto>
       e.preventDefault();
       if (wysylam) return;
       const zly = sprawdz();
-      if (zly) { odrzuc(form, btn, zly); return; }
-      schowajZbiorczy(form);
+      if (zly) { odrzuc(zly); return; }
       wysylam = true;
       btn.disabled = true;
       const napis = etykieta.textContent;

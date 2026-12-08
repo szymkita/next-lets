@@ -233,8 +233,9 @@
       if (z.wyslany && !przed) return; // zapytanie poszło, wynik przyjdzie w „formularz_odpowiedz”
       var st = stanyPol(z), zle = Object.keys(st).filter(function (k) { return !/^poprawny|^zaznaczone|^tekst/.test(st[k]); });
       var el = f.querySelector('[aria-invalid="true"]'), kom = komunikaty(f);
-      // kom: czy formularz pokazał jakikolwiek tekst o błędzie (1/0); kom_okno: czy taki tekst był na ekranie.
-      wyslij('formularz_odrzucony', zmiesc({ f: z.nf, proba: z.proby, zle: zle.slice(0, 6), kom: kom.length ? 1 : 0, kom_okno: widacKomunikat(f) ? 1 : 0, stany: st, komunikaty: kom, fokus: el ? nazwaPola(el) : '' }));
+      var podsw = [].slice.call(f.querySelectorAll('.err')).some(function (e) { var r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; });
+      // kom: czy przy polu był tekst błędu albo podświetlenie (.err) (1/0); kom_okno: czy taki tekst był na ekranie.
+      wyslij('formularz_odrzucony', zmiesc({ f: z.nf, proba: z.proby, zle: zle.slice(0, 6), kom: kom.length || podsw ? 1 : 0, kom_okno: widacKomunikat(f) ? 1 : 0, stany: st, komunikaty: kom, fokus: el ? nazwaPola(el) : '' }));
     }, 1200); // po przewinięciu do złego pola (płynne przewijanie trwa do ~1 s), żeby kom_okno mówiło, co osoba widzi
   }, true);
   document.addEventListener('invalid', function (ev) { var p = ev.target; if (p && p.form) wyslij('pole_blad', { f: nazwaFormularza(p.form), pole: nazwaPola(p) }); }, true);

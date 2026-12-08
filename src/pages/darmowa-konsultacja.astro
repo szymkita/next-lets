@@ -522,7 +522,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
 </script>
 
 <script>
-  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
+  import { zgodaKomunikat, wlaczFormularz, odrzuc } from '../lib/formularz-bledy';
   var redukcja = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Formularz w hero ----
@@ -574,7 +574,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
       if(!zaczety){ zaczety = true; pomiar('formularz_start'); }
     });
     // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
-    wlaczFormularz(form, { przycisk: btn, popraw: function(el){ if(pole(el)) dobrze(el); } });
+    wlaczFormularz(form, { popraw: function(el){ if(pole(el)) dobrze(el); } });
     zgoda.addEventListener('change', function(){
       wierszZgody.classList.toggle('err', !zgoda.checked);
       if(zgoda.checked) zgodaKomunikat(zgoda, wierszZgody, false);
@@ -609,8 +609,7 @@ Możecie też napisać na <a href="mailto:hello@letsautomate.pl" data-zg-mailto>
       e.preventDefault();
       if(wysylam) return;
       var zly = sprawdz();
-      if(zly){ odrzuc(form, btn, zly); return; }
-      schowajZbiorczy(form);
+      if(zly){ odrzuc(zly); return; }
       wysylam = true;
       btn.disabled = true;
       btn.classList.add('wysyla');

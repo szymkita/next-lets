@@ -476,7 +476,7 @@ const faq = [
 </script>
 
 <script>
-  import { wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
+  import { wlaczFormularz, odrzuc } from '../lib/formularz-bledy';
   var redukcja = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---- Kartka „Zamówienie diagnozy” (dwa egzemplarze: hero i koniec) ----
@@ -578,7 +578,7 @@ const faq = [
     }
     zgoda.addEventListener('change', function(){ if(zgoda.checked || pole(zgoda).classList.contains('err')) sprawdzZgode(); });
     // Autouzupełnianie i change: numer i e-mail sprawdzane jak przy pisaniu (formularz-bledy.ts).
-    wlaczFormularz(form, { przycisk: btn, popraw: function(el){
+    wlaczFormularz(form, { popraw: function(el){
       if(el === tel) sprawdzTel(false);
       else if(el === mail && pole(mail).classList.contains('err') && MAIL_OK.test(mail.value.trim())) czysc(mail);
     } });
@@ -623,8 +623,7 @@ const faq = [
       if(form.dataset.krok !== '2'){ (form.querySelector('.dg-tm') as HTMLElement).focus(); return; }
       var okTel = sprawdzTel(true), okMail = sprawdzMail(), okZgoda = sprawdzZgode();
       var zly = !okTel ? tel : !okMail ? mail : !okZgoda ? zgoda : null;
-      if(zly){ odrzuc(form, btn, zly); return; }
-      schowajZbiorczy(form);
+      if(zly){ odrzuc(zly); return; }
       wysylam = true;
       btn.disabled = true;
       btn.classList.add('wysyla');

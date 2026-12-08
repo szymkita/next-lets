@@ -285,7 +285,7 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
 </style>
 
 <script>
-  import { zgodaKomunikat, wlaczFormularz, odrzuc, schowajZbiorczy } from '../lib/formularz-bledy';
+  import { zgodaKomunikat, wlaczFormularz, odrzuc } from '../lib/formularz-bledy';
   // Kopiowanie adresu e-mail.
   document.querySelectorAll<HTMLButtonElement>('[data-kn-kopiuj]').forEach(function(b){
     var t = b.querySelector('[data-kn-kopiuj-t]');
@@ -379,7 +379,7 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
       if(!zaczety){ zaczety = true; pomiar('formularz_start'); }
     });
     // Autouzupełnianie i change: to samo co input (formularz-bledy.ts).
-    wlaczFormularz(f, { przycisk: btn, popraw: function(x){ if(pole(x)) dobrze(x); } });
+    wlaczFormularz(f, { popraw: function(x){ if(pole(x)) dobrze(x); } });
     zgoda.addEventListener('change', function(){
       wierszZgody.classList.toggle('err', !zgoda.checked);
       if(zgoda.checked) zgodaKomunikat(zgoda, wierszZgody as HTMLElement, false);
@@ -433,8 +433,7 @@ Możecie też napisać na <a href={`mailto:${KONTAKT.email}`} data-kn-mailto>{KO
       e.preventDefault();
       if(wysylam) return;
       var zly = sprawdz();
-      if(zly){ odrzuc(f, btn, zly); return; }
-      schowajZbiorczy(f);
+      if(zly){ odrzuc(zly); return; }
       wysylam = true;
       btn.disabled = true;
       btn.classList.add('wysyla');

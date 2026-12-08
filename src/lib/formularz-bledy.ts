@@ -2,24 +2,18 @@
 //
 // Każdy formularz sam sprawdza swoje pola (novalidate). Ten moduł dokłada to, czego
 // brakowało, a przez co ludzie klikali „Wyślij” i nie wiedzieli, dlaczego nic się nie stało:
-//   · tekst przy niezaznaczonej zgodzie (wcześniej tylko czerwona obwódka kwadracika),
-//   · zbiorczy komunikat przy przycisku: co jeszcze trzeba uzupełnić,
+//   · przy niezaznaczonej zgodzie krótki tekst pod nią w tym samym stylu co błędy innych pól
+//     (klasa błędu formularza, np. kt-err); podświetlenie wiersza robi istniejące .err w CSS formularza,
+//     wygląd formularzy się nie zmienia (Szymon, 9.12: „nie chcę, żeby zmieniał się design”),
 //   · przewinięcie do pierwszego złego pola i fokus; na telefonie pole z komunikatem
 //     zostaje nad klawiaturą (visualViewport),
 //   · reakcję na autouzupełnianie: zdarzenie change i animationstart z :-webkit-autofill
 //     (Chrome i Safari wpisują wartość bez zdarzenia input). Walidacja i tak czyta
 //     wartość z pola w chwili wysyłki, nie ze stanu zapisanego wcześniej.
-// Komunikaty mają atrybut data-la-komunikat: public/staty.js zapisuje w formularz_odrzucony
+// Tekst przy zgodzie ma atrybut data-la-komunikat: public/staty.js zapisuje w formularz_odrzucony
 // tylko to, czy komunikat był widoczny. Treść pól nie wychodzi poza przeglądarkę.
 
 export const ZGODA_TEKST = 'Zaznaczcie zgodę, żebyśmy mogli odpowiedzieć.';
-
-const NAZWY: Record<string, string> = {
-  email: 'e\u2011mail', // twardy łącznik: „e-” nie zostaje sam na końcu linii
-  telefon: 'telefon',
-  wiadomosc: 'opis sprawy',
-  kontakt: 'telefon albo e-mail',
-};
 
 let stylDodany = false;
 function dodajStyl() {
@@ -29,33 +23,24 @@ function dodajStyl() {
   s.textContent = [
     '@keyframes la-autofill{from{opacity:1}to{opacity:1}}',
     'input:-webkit-autofill{animation:la-autofill 1ms}',
-    '.la-f-msg{margin:8px 0 0;font-size:13px;line-height:1.45;font-weight:600;color:#b8432f}',
-    '.la-f-msg.la-ciemny{color:#ffb3a2}',
-    '.la-f-zb{margin:12px 0 0;padding:11px 14px;border-radius:12px;background:#fdf1ee;color:#7a2c1e;font-size:13.5px;line-height:1.5;font-weight:600;text-align:left}',
-    '.la-f-zb.la-ciemny{background:rgba(255,138,112,0.14);color:#ffd2c7}',
-    '.la-f-msg[hidden],.la-f-zb[hidden]{display:none}',
   ].join('\n');
   document.head.appendChild(s);
-}
-
-// Jasny tekst w formularzu = ciemne tło, wtedy komunikat w jaśniejszym kolorze.
-function ciemne(el: Element) {
-  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(el).color);
-  if (!m) return false;
-  return (0.2126 * +m[1] + 0.7152 * +m[2] + 0.0722 * +m[3]) / 255 > 0.6;
 }
 
 let licznik = 0;
 function noweId(baza: string) { return `${baza || 'la-f'}-msg-${++licznik}`; }
 
-/** Tekst pod wierszem zgody. `zla` = zgoda niezaznaczona przy próbie wysłania. */
-export function zgodaKomunikat(zgoda: HTMLInputElement, wiersz: HTMLElement, zla: boolean, tekst = ZGODA_TEKST) {
+/**
+ * Krótki tekst pod wierszem zgody w stylu błędów danego formularza (`klasa`, np. 'kt-err').
+ * `zla` = zgoda niezaznaczona przy próbie wysłania. Podświetlenie wiersza (klasa err) ustawia formularz.
+ */
+export function zgodaKomunikat(zgoda: HTMLInputElement, wiersz: HTMLElement, zla: boolean, klasa = 'kt-err', tekst = ZGODA_TEKST) {
   dodajStyl();
   let m = wiersz.nextElementSibling as HTMLElement | null;
   if (!m || !m.hasAttribute('data-la-zgoda-msg')) {
     if (!zla) { zgoda.removeAttribute('aria-invalid'); return; }
-    m = document.createElement('p');
-    m.className = 'la-f-msg' + (ciemne(wiersz) ? ' la-ciemny' : '');
+    m = document.createElement('div');
+    m.className = klasa;
     m.id = noweId(zgoda.id);
     m.setAttribute('data-la-zgoda-msg', '');
     m.setAttribute('data-la-komunikat', '');
@@ -64,58 +49,10 @@ export function zgodaKomunikat(zgoda: HTMLInputElement, wiersz: HTMLElement, zla
     zgoda.setAttribute('aria-describedby', `${zgoda.getAttribute('aria-describedby') || ''} ${m.id}`.trim());
   }
   m.textContent = zla ? tekst : '';
-  m.hidden = !zla;
+  // klasy błędów pokazują tekst tylko w .err pola; tu decyduje stan zgody
+  m.style.display = zla ? 'block' : 'none';
   if (zla) zgoda.setAttribute('aria-invalid', 'true');
   else zgoda.removeAttribute('aria-invalid');
-}
-
-function zleWFormularzu(form: HTMLFormElement) {
-  const brak: string[] = [], zle: string[] = [];
-  let zgoda = false;
-  form.querySelectorAll<HTMLInputElement>('[aria-invalid="true"]').forEach((el) => {
-    if (el.type === 'checkbox') { zgoda = true; return; }
-    const n = NAZWY[el.name] || '';
-    const cel = (el.value || '').trim() ? zle : brak;
-    if (n && brak.indexOf(n) < 0 && zle.indexOf(n) < 0) cel.push(n);
-  });
-  return { brak, zle, zgoda };
-}
-
-/**
- * Zbiorczy komunikat tuż pod przyciskiem. Treść bierze ze stanu pól (aria-invalid),
- * więc po poprawieniu pola sam się aktualizuje, a po poprawieniu wszystkich znika.
- * Zwraca true, gdy komunikat jest widoczny.
- */
-export function zbiorczy(form: HTMLFormElement, przycisk: HTMLElement) {
-  dodajStyl();
-  const { brak, zle, zgoda } = zleWFormularzu(form);
-  let m = form.querySelector<HTMLElement>('[data-la-zbiorczy]');
-  if (!brak.length && !zle.length && !zgoda) {
-    if (m) { m.hidden = true; m.textContent = ''; }
-    return false;
-  }
-  if (!m) {
-    m = document.createElement('p');
-    m.className = 'la-f-zb' + (ciemne(przycisk.parentElement || form) ? ' la-ciemny' : '');
-    m.setAttribute('data-la-zbiorczy', '');
-    m.setAttribute('data-la-komunikat', '');
-    m.setAttribute('role', 'alert');
-    przycisk.after(m);
-  }
-  const czesci = ['Zgłoszenie jeszcze nie poszło.'];
-  if (brak.length) czesci.push(`Uzupełnijcie: ${brak.join(', ')}.`);
-  if (zle.length) czesci.push(`Poprawcie: ${zle.join(', ')}.`);
-  if (zgoda) czesci.push(brak.length || zle.length ? 'Zaznaczcie też zgodę na kontakt.' : 'Zaznaczcie zgodę na kontakt powyżej.');
-  const t = czesci.join(' ');
-  m.textContent = t;
-  m.hidden = false;
-  return true;
-}
-
-/** Ukrywa zbiorczy komunikat (np. tuż przed wysłaniem). */
-export function schowajZbiorczy(form: HTMLFormElement) {
-  const m = form.querySelector<HTMLElement>('[data-la-zbiorczy]');
-  if (m) { m.hidden = true; m.textContent = ''; }
 }
 
 function obszarPola(el: HTMLElement): HTMLElement {
@@ -186,34 +123,21 @@ export function pokazPole(el: HTMLElement) {
 }
 
 /**
- * Włącza wspólne zachowanie dla formularza:
- *  · `popraw(el)` formularza wywołane też po change i po autouzupełnieniu
- *    (nie tylko po input), żeby czerwone pole gasło, gdy przeglądarka je wypełni,
- *  · zbiorczy komunikat odświeża się po każdej zmianie pól.
+ * Włącza wspólne zachowanie dla formularza: `popraw(el)` formularza wywołane też po change
+ * i po autouzupełnieniu (nie tylko po input), żeby czerwone pole gasło, gdy przeglądarka je wypełni.
  */
-export function wlaczFormularz(form: HTMLFormElement, opcje: { przycisk: HTMLElement; popraw?: (el: HTMLInputElement) => void }) {
+export function wlaczFormularz(form: HTMLFormElement, opcje: { popraw?: (el: HTMLInputElement) => void }) {
   dodajStyl();
-  let czeka = 0;
-  const odswiez = () => {
-    clearTimeout(czeka);
-    czeka = window.setTimeout(() => {
-      const m = form.querySelector<HTMLElement>('[data-la-zbiorczy]');
-      if (m && !m.hidden) zbiorczy(form, opcje.przycisk);
-    }, 0);
-  };
   const zmiana = (el: EventTarget | null) => {
     const p = el as HTMLInputElement | null;
-    if (!p || !p.name || !/^(INPUT|TEXTAREA)$/.test(p.tagName) || p.type === 'checkbox') { odswiez(); return; }
+    if (!p || !p.name || !/^(INPUT|TEXTAREA)$/.test(p.tagName) || p.type === 'checkbox') return;
     if (opcje.popraw && (p.value || '').trim()) opcje.popraw(p);
-    odswiez();
   };
-  form.addEventListener('input', () => odswiez());
   form.addEventListener('change', (e) => zmiana(e.target));
   form.addEventListener('animationstart', (e) => { if ((e as AnimationEvent).animationName === 'la-autofill') zmiana(e.target); });
 }
 
-/** Odrzucona wysyłka: zbiorczy komunikat i pokazanie pierwszego złego pola. */
-export function odrzuc(form: HTMLFormElement, przycisk: HTMLElement, pierwszy: HTMLElement) {
-  zbiorczy(form, przycisk);
+/** Odrzucona wysyłka: przewinięcie do pierwszego złego pola i fokus. */
+export function odrzuc(pierwszy: HTMLElement) {
   pokazPole(pierwszy);
 }
