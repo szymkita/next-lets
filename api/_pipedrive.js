@@ -8,7 +8,7 @@
 //     szansy, jest PRZYPIĘTA notatka „⚠️ Zgłosił się ponownie” i dopisek „+ www” / „+ Meta”
 //     w tytule; osoba bez takiej szansy → nowa szansa pod tą osobą; inaczej nowa osoba;
 //   - osoby z POMIN_OSOBY nigdy nie dostają niczego (2512 = „Hurtownia Kaja”, fałszywy lead);
-//   - zadanie „Zadzwoń” dla Piotra tylko przy PIPEDRIVE_ZADANIE=1 (domyślnie wyłączone).
+//   - zadanie „Zadzwoń” dla Piotra przy PIPEDRIVE_ZADANIE=1 (na produkcji włączone 10.12.2026, Szymon); termin dziś, po 17:00 i w weekend najbliższy dzień roboczy.
 // Token: PIPEDRIVE_TOKEN (Vercel env). Do CRM idą tylko leady Let's — nigdy Tower ani Appto.
 
 const PD = 'https://api.pipedrive.com/v1/';
@@ -105,8 +105,15 @@ export async function otwartaSzansa(osoby) {
 
 async function zadanie(deal, osoba) {
   if (process.env.PIPEDRIVE_ZADANIE !== '1') return;
-  const dzis = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date());
-  await pd('activities', { method: 'POST', body: { subject: 'Zadzwoń', type: 'call', due_date: dzis, user_id: PIOTR, deal_id: deal, person_id: osoba } });
+  // Termin: dziś; lead po 17:00 albo w weekend → najbliższy dzień roboczy.
+  const teraz = new Date();
+  const czesci = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(teraz).map((x) => [x.type, x.value]));
+  const d = new Date(Date.UTC(+czesci.year, +czesci.month - 1, +czesci.day));
+  if (+czesci.hour >= 17) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+  const termin = d.toISOString().slice(0, 10);
+  await pd('activities', { method: 'POST', body: { subject: 'Zadzwoń do nowego leada', type: 'call', due_date: termin, user_id: PIOTR, deal_id: deal, person_id: osoba } });
 }
 
 // Decyzja bez zapisu: co zrobić z leadem (używa też próba Meta).
