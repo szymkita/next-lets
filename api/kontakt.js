@@ -16,9 +16,19 @@
 // choć jeden kanał (zapis w Blob też się liczy). Gdy nie ma żadnego albo
 // wszystkie padły, funkcja zwraca 503/502, a formularz pokazuje telefon
 // i adres mailowy — zgłoszenie nie ginie po cichu.
+//
+// Pipedrive (od 10.12.2026): przyjęte zgłoszenie od razu zakłada w Pipedrive
+// osobę, szansę (Sales-2026 → Nowe zapytanie, Piotr) i przypiętą notatkę,
+// a przy dublu (ten sam mail albo telefon i otwarta szansa z 30 dni) dopisuje
+// notatkę „⚠️ Zgłosił się ponownie”. Tylko gdy jest PIPEDRIVE_TOKEN. To NIE
+// jest kanał dostarczenia: dzieje się po odpowiedzi dla formularza
+// (waitUntil), najwyżej PIPEDRIVE_LIMIT_MS, błędy tylko w logu. Zasady
+// i wspólne kroki z importem leadów Meta: api/_pipedrive.js.
 import { put } from '@vercel/blob';
+import { waitUntil } from '@vercel/functions';
 import { createHash } from 'node:crypto';
 import { zapisz, visitor, device } from './_staty.js';
+import * as P from './_pipedrive.js';
 
 // Meta Conversions API: po przyjętym zgłoszeniu wysyłamy Lead z serwera na
 // piksel letsautomate.pl, z tym samym event_id, z którym Lead wysyła
@@ -71,6 +81,48 @@ async function wyslijDoMety(req, { email, telefon, zrodlo, meta }) {
   }
 }
 
+
+const PIPEDRIVE_LIMIT_MS = 20000;
+
+// „Bezpłatna diagnoza · Każdy system · /integracja-systemow-z-ai/ · karta” → „Bezpłatna diagnoza · Każdy system”
+function nazwaFormularza(zrodlo) {
+  const czesci = zrodlo.split(' · ');
+  const i = czesci.findIndex((c) => c.startsWith('/') || c.startsWith('http'));
+  return (i > 0 ? czesci.slice(0, i) : czesci.slice(0, 2)).join(' · ') || 'formularz';
+}
+
+function temat(wiadomosc) {
+  const w = wiadomosc.replace(/\s+/g, ' ').trim();
+  if (!w) return '';
+  if (w.length <= 40) return w;
+  const ciecie = w.slice(0, 40);
+  return ciecie.slice(0, ciecie.lastIndexOf(' ') > 20 ? ciecie.lastIndexOf(' ') : 40) + '…';
+}
+
+// Zwraca obietnicę, która nigdy nie odrzuca.
+function doPipedrive({ email, telefon, wiadomosc, zrodlo, referrer, kiedy }) {
+  if (!P.maToken()) return Promise.resolve();
+  const wpadlo = P.czasPL(new Date(kiedy));
+  const kontakt = [email ? `<a href="mailto:${P.esc(email)}">${P.esc(email)}</a>` : null, telefon ? P.esc(telefon) : null].filter(Boolean).join(', ');
+  const tekst = wiadomosc ? `„${P.esc(wiadomosc)}”` : '(bez wiadomości)';
+  const stopka = `<i>Dodane automatycznie ze strony (api/kontakt), ${P.czasPL()}.</i>`;
+  const ref = referrer ? `<b>Polecenie (ref):</b> ${P.esc(referrer)}<br>` : '';
+  const praca = (async () => {
+    const plan = await P.plan({ email, telefon });
+    const t = temat(wiadomosc);
+    const imie = P.imieZMaila(email, telefon);
+    const wynik = await P.zapisz(plan, {
+      kanal: 'www', imie, email, telefon,
+      tytul: `${imie} · www: ${nazwaFormularza(zrodlo)}${t ? ` (${t})` : ''}`,
+      notatkaPrzypieta: true,
+      notatka: `<b>Zgłoszenie ze strony letsautomate.pl (formularz na www)</b><br><b>Wpadło:</b> ${wpadlo} (czasu polskiego)<br><b>Formularz:</b> ${P.esc(zrodlo)}<br><b>Kontakt:</b> ${kontakt}<br>${ref}<b>Wiadomość:</b> ${tekst}<br>${stopka}`,
+      notatkaPonownie: `<b>⚠️ Zgłosił się ponownie</b><br><b>Strona letsautomate.pl</b>, ${wpadlo} (czasu polskiego), formularz: ${P.esc(zrodlo)}<br><b>Wiadomość:</b> ${tekst}<br><b>Kontakt (www):</b> ${kontakt}<br>${ref}${stopka}`,
+    });
+    console.log('[kontakt] Pipedrive:', JSON.stringify(wynik));
+  })();
+  const limit = new Promise((_, nie) => setTimeout(() => nie(new Error(`brak końca w ${PIPEDRIVE_LIMIT_MS} ms`)), PIPEDRIVE_LIMIT_MS).unref?.());
+  return Promise.race([praca, limit]).catch((e) => console.error('[kontakt] Pipedrive nie wyszedł:', e && e.message));
+}
 
 const CZYSC = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const MAIL_OK = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
@@ -220,6 +272,9 @@ export default async function handler(req, res) {
     wyslijDoMety(req, { email, telefon, zrodlo, meta: dane.meta && typeof dane.meta === 'object' ? dane.meta : null }),
     stat(req, 'zgloszenie', dane, { zrodlo: zrodlo.split(' · ')[0].slice(0, 60), miejsce: zrodlo.split(' · ').slice(-1)[0].slice(0, 60), telefon: !!telefon }),
   ]);
+
+  // Pipedrive po odpowiedzi: formularz nie czeka, błąd nie zmienia wyniku.
+  waitUntil(doPipedrive({ email, telefon, wiadomosc, zrodlo, referrer, kiedy }));
 
   return res.status(200).json({ ok: true });
 }

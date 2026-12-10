@@ -1,6 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "trailingSlash": false,
+  "functions": {
+    "api/meta-leady.js": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "api/meta-leady-proba.js": {
+      "maxDuration": 60
+    }
+  },
+  "schedules": {
+    "meta-leady-pipedrive": {
+      "schedule": "*/15 6-22 * * *",
+      "timezone": "Europe/Warsaw",
+      "function": "api/meta-leady"
+    }
+  },
   "headers": [
     {
       "source": "/fonts/(.*)",
