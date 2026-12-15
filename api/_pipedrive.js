@@ -3,7 +3,9 @@
 // (formularze natywne Meta, co 15 minut). Plik z podkreślnikiem nie jest osobną funkcją.
 //
 // Zasady (Szymon, 10.12.2026):
-//   - szansa w lejku Sales-2026 (14), etap „Nowe zapytanie” (109), właściciel Piotr;
+//   - szansa ze strony (www) w lejku Sales-2026 (14), etap „Nowe zapytanie” (109);
+//     szansa z formularzy Meta w lejku Marketing-Meta (17), etap „Nowy lead” (133) — od 15.12.2026 (Szymon);
+//     właściciel zawsze Piotr;
 //   - duble po mailu i telefonie: osoba z otwartą szansą z ostatnich 30 dni → nie ma nowej
 //     szansy, jest PRZYPIĘTA notatka „⚠️ Zgłosił się ponownie” i dopisek „+ www” / „+ Meta”
 //     w tytule; osoba bez takiej szansy → nowa szansa pod tą osobą; inaczej nowa osoba;
@@ -15,6 +17,8 @@ const PD = 'https://api.pipedrive.com/v1/';
 export const PIOTR = 25275410;
 export const LEJEK = 14;
 export const ETAP = 109;
+export const LEJEK_META = 17;
+export const ETAP_META = 133;
 export const POMIN_OSOBY = new Set([2512]);
 const DNI_OTWARTEJ = 30;
 
@@ -150,7 +154,7 @@ export async function zapisz(p, { kanal, imie, email, telefon, tytul, notatka, n
     osoba = j.data.id;
   }
   const d = await pd('deals', { method: 'POST', body: {
-    title: tytul.slice(0, 255), person_id: osoba, user_id: PIOTR, pipeline_id: LEJEK, stage_id: ETAP, visible_to: '3', currency: 'PLN',
+    title: tytul.slice(0, 255), person_id: osoba, user_id: PIOTR, pipeline_id: kanal === 'Meta' ? LEJEK_META : LEJEK, stage_id: kanal === 'Meta' ? ETAP_META : ETAP, visible_to: '3', currency: 'PLN',
   } });
   await pd('notes', { method: 'POST', body: { content: notatka, deal_id: d.data.id, person_id: osoba, ...(notatkaPrzypieta ? { pinned_to_deal_flag: 1 } : {}) } });
   await zadanie(d.data.id, osoba).catch((e) => console.error('[pipedrive] zadanie Zadzwoń nie wyszło:', e.message));
